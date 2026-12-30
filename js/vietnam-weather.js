@@ -501,7 +501,7 @@
     },
     da_lat: {
       id: 'da_lat',
-      name: 'Tây Nguyên (Ôn đới Đà Lạt – Lâm Đồng)',
+      name: 'Cao nguyên Đà Lạt, Lâm Đồng',
       landscape: 'highland',
       summary: 'Khí hậu ôn đới cao nguyên mát lạnh quanh năm: sáng sương mù, mùa khô nắng nhẹ (T11–T4), mùa mưa dầm (T5–T10).',
       months: {
@@ -600,7 +600,7 @@
     { name: 'Bình Dương', region: 'nam_bo', aliases: ['thu dau mot'] },
     { name: 'Bình Phước', region: 'nam_bo', aliases: ['dong xoai'] },
     { name: 'Tây Ninh', region: 'nam_bo' },
-    { name: 'Bà Rịa – Vũng Tàu', region: 'nam_bo', aliases: ['vung tau', 'ba ria', 'brvt', 'con dao'] },
+    { name: 'Bà Rịa Vũng Tàu', region: 'nam_bo', aliases: ['vung tau', 'ba ria', 'brvt', 'con dao'] },
     { name: 'Long An', region: 'nam_bo', aliases: ['tan an'] },
     { name: 'Tiền Giang', region: 'nam_bo', aliases: ['my tho'] },
     { name: 'Bến Tre', region: 'nam_bo' },

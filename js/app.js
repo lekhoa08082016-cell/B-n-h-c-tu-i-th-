@@ -693,7 +693,7 @@
   const HOUSE_ROOFS = { la: 'mái lá dừa', ton: 'mái tôn', tuong: 'mái hiên nhà tường', go: 'mái ngói nhà gỗ' };
   const LIGHT_TO_TIME_APP = { morning: 'sang', vintage: 'trua', lamp: 'toi' };
   const shortProvince = (name) =>
-    name === 'TP. Hồ Chí Minh' ? 'TP.HCM' : name === 'Bà Rịa – Vũng Tàu' ? 'Vũng Tàu' : name;
+    name === 'TP. Hồ Chí Minh' ? 'TP.HCM' : name === 'Bà Rịa Vũng Tàu' ? 'Vũng Tàu' : name;
 
   let currentWeather = null;
   let roomCtx = { house: Store.getHouse(), time: LIGHT_TO_TIME_APP[Store.getLighting()] || 'sang', windowOpen: true };
@@ -710,9 +710,9 @@
     chk.checked = on;
     const roof = HOUSE_ROOFS[roomCtx.house] || 'mái nhà';
     if (on) {
-      note.textContent = `Đang phát tiếng ${currentWeather.weather.short.toLowerCase()} (${roof}) · Cửa sổ ${roomCtx.windowOpen ? 'đang mở' : 'đang đóng, âm ngoài trời được lọc ấm lại'}.`;
+      note.textContent = `Đang phát tiếng ${currentWeather.weather.short.toLowerCase()} trên ${roof}, cửa sổ ${roomCtx.windowOpen ? 'đang mở' : 'đang đóng nên âm ngoài trời dịu lại'}.`;
     } else {
-      note.textContent = `Bật để nghe tiếng mưa, gió, ve sầu hoặc sấm xa khớp với ${roof} và tự đổi khi bạn đóng/mở cửa sổ 3D.`;
+      note.textContent = `Bật để nghe tiếng mưa, gió, ve sầu hoặc sấm xa khớp với ${roof} và tự đổi khi bạn đóng mở cửa sổ.`;
     }
   }
 
@@ -720,7 +720,7 @@
     if (!currentWeather) return;
     const ico = $('#wx-head-ico'), txt = $('#wx-head-txt');
     if (ico) ico.innerHTML = wxIcon(currentWeather.weather.icon);
-    if (txt) txt.textContent = `${shortProvince(currentWeather.province)} · T${currentWeather.month}`;
+    if (txt) txt.textContent = `${shortProvince(currentWeather.province)}, T${currentWeather.month}`;
   }
 
   function syncWeatherUi() {
@@ -731,7 +731,7 @@
     const meta = $('#wx-meta');
     if (meta) meta.innerHTML = `Khu vực: <b>${esc(currentWeather.regionName)}</b>`;
     const typesTitle = $('#wx-types-title');
-    if (typesTitle) typesTitle.textContent = `Thời tiết đặc trưng — ${currentWeather.regionName}`;
+    if (typesTitle) typesTitle.textContent = `Thời tiết vùng ${currentWeather.regionName}`;
 
     $('#wx-months').innerHTML = Array.from({ length: 12 }, (_, idx) => {
       const m = idx + 1;
@@ -741,7 +741,7 @@
     $('#wx-types').innerHTML = currentWeather.regionWeathers
       .map((w) => {
         const active = w.id === currentWeather.weather.id;
-        return `<button type="button" data-wtype="${esc(w.id)}" aria-pressed="${active}">${esc(w.short)}</button>`;
+        return `<button type="button" role="radio" data-wtype="${esc(w.id)}" aria-checked="${active}">${esc(w.short)}</button>`;
       })
       .join('');
 
@@ -800,7 +800,7 @@
       const q = inp.value.trim();
       const found = VW.findProvince(q);
       if (!found) {
-        err.textContent = 'Chưa tìm thấy tỉnh/thành này. Thử nhập tên như Hà Nội, Huế, Đà Lạt, Sài Gòn, Sa Pa...';
+        err.textContent = 'Chưa tìm thấy tỉnh thành này. Thử nhập Hà Nội, Huế, Đà Lạt, Sài Gòn, Sa Pa...';
         return;
       }
       err.textContent = '';
