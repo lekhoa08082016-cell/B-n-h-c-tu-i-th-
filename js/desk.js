@@ -31,6 +31,7 @@ const BOOKS = SHELF.map(([slug, vol, bg, ink, btn, btnInk]) => {
     name: `Tiếng Việt ${book.grade}`,
     teacher: slug === 'tv3-tap1',
     hasToc: Array.isArray(book.toc) && book.toc.length > 0,
+    tocLabel: book.tocLabel || (Array.isArray(book.toc) && book.toc.length > 0 ? `Mục lục ${book.toc.length} tuần` : ''),
   };
 });
 
@@ -85,7 +86,7 @@ function fillCover(i) {
   $('#ci').alt = `Bìa ${b.name}, ${b.vol}`;
   $('#cgo').innerHTML =
     `<button type="button" class="m" data-open>${page > 0 ? 'Đọc tiếp trang ' + page : 'Mở sách'}</button>` +
-    (b.hasToc ? '<button type="button" class="s" data-open="toc">Mục lục 18 tuần</button>' : '');
+    (b.hasToc ? `<button type="button" class="s" data-open="toc">${b.tocLabel}</button>` : '');
 }
 
 function flight() {

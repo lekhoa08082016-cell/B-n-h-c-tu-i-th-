@@ -36,7 +36,7 @@
   let pageH = 0;
   let openId = 0; // tăng mỗi lần mở hoặc gấp sách, để lần tải cũ biết mình đã hết hạn
 
-  const lower = (t) => t[0] + t.slice(1).toLowerCase();
+  const lower = (t) => (t && t === t.toUpperCase() ? t[0] + t.slice(1).toLowerCase() : t || '');
   const short = (t) => (t || '').replace(/\s*\(.*\)$/, '');
   const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
