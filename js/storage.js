@@ -9,6 +9,12 @@
   const DEFAULT_STATE = {
     lighting: 'morning', // 'morning' | 'vintage' | 'lamp'
     house: 'la', // 'la' | 'ton' | 'tuong' | 'go' (kiểu nhà của góc học tập)
+    weather: {
+      province: 'Hà Nội',
+      month: new Date().getMonth() + 1,
+      override: null,
+      soundOn: false,
+    },
     volumeScale: 2, // cách hiểu các số âm lượng bên dưới, xem BanHoc.loudness
     audio: {
       flipEnabled: true,
@@ -75,11 +81,18 @@
           }
         });
       }
+      const weather = sameShape(
+        { province: DEFAULT_STATE.weather.province, month: DEFAULT_STATE.weather.month, soundOn: false },
+        parsed.weather
+      );
+      weather.month = Math.max(1, Math.min(12, Math.round(weather.month || DEFAULT_STATE.weather.month)));
+      weather.override = parsed.weather && typeof parsed.weather.override === 'string' ? parsed.weather.override : null;
       return {
         lighting: ['morning', 'vintage', 'lamp'].includes(parsed.lighting)
           ? parsed.lighting
           : 'morning',
         house: HOUSES.includes(parsed.house) ? parsed.house : 'la',
+        weather,
         audio,
         volumeScale: 2,
         music,
@@ -141,6 +154,16 @@
         state.house = house;
         saveState();
       }
+    },
+
+    getWeather() {
+      return { ...DEFAULT_STATE.weather, ...(state.weather || {}) };
+    },
+
+    updateWeather(patch) {
+      state.weather = { ...this.getWeather(), ...patch };
+      saveState();
+      return this.getWeather();
     },
 
     getAudioSettings() {

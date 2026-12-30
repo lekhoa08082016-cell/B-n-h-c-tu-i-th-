@@ -118,13 +118,19 @@
         }
       }
     }
-    // Ánh sáng chỉ rơi trên mặt bàn, sách nằm ở lớp trên nên không bị phủ
+    // Ánh sáng & sắc độ thời tiết chỉ rơi trên mặt bàn, sách nằm ở lớp trên nên không bị phủ
     g.globalCompositeOperation = 'multiply';
     if (light === 'lamp') {
       const r = g.createRadialGradient(w * 0.62, h * 0.36, 0, w * 0.62, h * 0.36, Math.hypot(w, h) * 0.72);
       [[0, '#fff1cf'], [0.42, '#f5d9a6'], [0.75, '#8b6440'], [1, '#3b2416']].forEach(([at, color]) => r.addColorStop(at, color));
       g.fillStyle = r;
-    } else g.fillStyle = desk.windowOpen === false ? '#cfc3b0' : light === 'vintage' ? '#fbefd2' : '#f2e8d6';
+    } else if (desk.windowOpen === false) {
+      g.fillStyle = '#cfc3b0';
+    } else if (currentWeather && currentWeather.weather && currentWeather.weather.indoorTint) {
+      g.fillStyle = currentWeather.weather.indoorTint;
+    } else {
+      g.fillStyle = light === 'vintage' ? '#fbefd2' : '#f2e8d6';
+    }
     g.fillRect(0, 0, w, h);
   }
 
@@ -580,7 +586,11 @@
   // HAI NGĂN KÉO: mục lục bên trái, âm thanh bên phải (điện thoại: kéo từ dưới lên)
   // ==========================================================================
 
-  const PANELS = { toc: { el: $('#toc-panel'), btn: $('#btn-toc'), side: -100 }, audio: { el: $('#audio-panel'), btn: $('#btn-audio'), side: 100 } };
+  const PANELS = {
+    toc: { el: $('#toc-panel'), btn: $('#btn-toc'), side: -100 },
+    audio: { el: $('#audio-panel'), btn: $('#btn-audio'), side: 100 },
+    weather: { el: $('#weather-panel'), btn: $('#btn-weather'), side: 100 },
+  };
   let panel = null;
   let backTo = null;
   const away = (p) => (global.innerWidth <= 760 ? { x: '0%', y: '100%' } : { x: p.side + '%', y: '0%' });
@@ -590,7 +600,8 @@
     panel = PANELS[name];
     backTo = document.activeElement;
     if (name === 'toc') fillToc();
-    else { music.prewarm(); syncMusic(); syncRoom(); }
+    else if (name === 'audio') { music.prewarm(); syncMusic(); syncRoom(); }
+    else if (name === 'weather') syncWeatherUi();
     panel.el.hidden = $('#shade').hidden = false;
     panel.btn.setAttribute('aria-expanded', 'true');
     if (book) showBar();
@@ -618,6 +629,7 @@
 
   $('#btn-toc').onclick = () => openPanel('toc');
   $('#btn-audio').onclick = () => openPanel('audio');
+  if ($('#btn-weather')) $('#btn-weather').onclick = () => openPanel('weather');
   $('#shade').onclick = () => closePanel();
   $$('[data-close]').forEach((b) => { b.onclick = () => closePanel(); });
 
@@ -650,7 +662,229 @@
   // ==========================================================================
 
   const GROUPS = [['scene', 'Nhạc không lời'], ['nostalgia', 'Nhạc tuổi học trò'], ['custom', 'Bài bạn thêm từ YouTube'], ['local', 'Nhạc trong máy']];
-  const ROOMS = [['', 'Tắt'], ['morning_class', 'Sáng trong lớp', 'Gió qua cửa sổ, tiếng ve xa xa'], ['summer_noon', 'Trưa hè ở nhà', 'Tiếng quạt máy quay đều'], ['night_study', 'Tối học bài', 'Mưa trên mái tôn, tiếng dế đêm']];
+  const ROOMS = [
+    ['', 'Tắt'],
+    ['weather', 'Theo thời tiết ngoài cửa', 'Tự đổi theo tỉnh, tháng, mái nhà và đóng/mở cửa sổ'],
+    ['morning_class', 'Sáng trong lớp', 'Gió qua cửa sổ, tiếng ve xa xa'],
+    ['summer_noon', 'Trưa hè ở nhà', 'Tiếng quạt máy quay đều'],
+    ['night_study', 'Tối học bài', 'Mưa trên mái tôn, tiếng dế đêm'],
+  ];
+
+  // ==========================================================================
+  // THỜI TIẾT THỰC TẾ THEO VÙNG KHÍ HẬU & THÁNG Ở VIỆT NAM
+  // ==========================================================================
+
+  const WX_ICONS = {
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
+    sun_hot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+    spring: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 4a2.8 2.8 0 0 1 2.8 2.8c0 1.4-1.4 3-2.8 3s-2.8-1.6-2.8-3A2.8 2.8 0 0 1 12 4ZM12 20a2.8 2.8 0 0 1-2.8-2.8c0-1.4 1.4-3 2.8-3s2.8 1.6 2.8 3A2.8 2.8 0 0 1 12 20ZM4 12a2.8 2.8 0 0 1 2.8-2.8c1.4 0 3 1.4 3 2.8s-1.6 2.8-3 2.8A2.8 2.8 0 0 1 4 12ZM20 12a2.8 2.8 0 0 1-2.8 2.8c-1.4 0-3-1.4-3-2.8s1.6-2.8 3-2.8A2.8 2.8 0 0 1 20 12Z"/></svg>',
+    hot_wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a2.5 2.5 0 1 0-2.4-3.2M3 13h15a2.5 2.5 0 1 1-2.4 3.2M3 18h8"/></svg>',
+    autumn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4C11 4 6 9 6 17c8 0 13-5 13-13Z"/><path d="M5 19c2.5-2.5 6-6 10-9"/></svg>',
+    fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a4 4 0 0 1 7.6-1.6A3.2 3.2 0 0 1 19 11"/><path d="M3 14.5h18M5 18h14M7.5 21h9"/></svg>',
+    cold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5 4.2 16.5"/></svg>',
+    cloud_cold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16h11a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8.2 7.8 3.6 3.6 0 0 0 6.5 16Z"/><path d="M5 20h14"/></svg>',
+    drizzle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h11a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8.2 5.8 3.6 3.6 0 0 0 6.5 14Z"/><path d="M8 17.5v1.5M12 18v1.5M16 17.5v1.5"/></svg>',
+    humid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5S6.5 10 6.5 14a5.5 5.5 0 0 0 11 0c0-4-5.5-10.5-5.5-10.5Z"/><path d="M4 20h16"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13.5h11a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8.2 5.3 3.6 3.6 0 0 0 6.5 13.5Z"/><path d="M8.5 16.5 7 20.5M12.5 16.5 11 20.5M16.5 16.5 15 20.5"/></svg>',
+    rain_heavy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13h11.5a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8 4.8 3.6 3.6 0 0 0 6 13Z"/><path d="M7.5 15.8 5.5 21M11.5 15.8 9.5 21M15.5 15.8 13.5 21M19 15.8 17 21"/></svg>',
+    storm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13h11.5a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8 4.8 3.6 3.6 0 0 0 6 13Z"/><path d="m12.8 13-2.5 4.2h2.8l-1.9 4.3"/><path d="M7.5 16 6.2 19.5M17.5 16l-1.3 3.5"/></svg>',
+  };
+
+  const HOUSE_ROOFS = { la: 'mái lá dừa', ton: 'mái tôn', tuong: 'mái hiên nhà tường', go: 'mái ngói nhà gỗ' };
+  const LIGHT_TO_TIME_APP = { morning: 'sang', vintage: 'trua', lamp: 'toi' };
+  const shortProvince = (name) =>
+    name === 'TP. Hồ Chí Minh' ? 'TP.HCM' : name === 'Bà Rịa – Vũng Tàu' ? 'Vũng Tàu' : name;
+
+  let currentWeather = null;
+  let roomCtx = { house: Store.getHouse(), time: LIGHT_TO_TIME_APP[Store.getLighting()] || 'sang', windowOpen: true };
+
+  function wxIcon(id) {
+    return WX_ICONS[id] || WX_ICONS.sun;
+  }
+
+  function updateWeatherSoundNote() {
+    const note = $('#wx-sound-note');
+    const chk = $('#wx-sound');
+    if (!note || !chk || !audio || !currentWeather) return;
+    const on = audio.ambientEnabled && audio.ambientScene === 'weather';
+    chk.checked = on;
+    const roof = HOUSE_ROOFS[roomCtx.house] || 'mái nhà';
+    if (on) {
+      note.textContent = `Đang phát tiếng ${currentWeather.weather.short.toLowerCase()} (${roof}) · Cửa sổ ${roomCtx.windowOpen ? 'đang mở' : 'đang đóng, âm ngoài trời được lọc ấm lại'}.`;
+    } else {
+      note.textContent = `Bật để nghe tiếng mưa, gió, ve sầu hoặc sấm xa khớp với ${roof} và tự đổi khi bạn đóng/mở cửa sổ 3D.`;
+    }
+  }
+
+  function updateHeaderWeather() {
+    if (!currentWeather) return;
+    const ico = $('#wx-head-ico'), txt = $('#wx-head-txt');
+    if (ico) ico.innerHTML = wxIcon(currentWeather.weather.icon);
+    if (txt) txt.textContent = `${shortProvince(currentWeather.province)} · T${currentWeather.month}`;
+  }
+
+  function syncWeatherUi() {
+    if (!currentWeather || !BanHoc.VietnamWeather) return;
+    const VW = BanHoc.VietnamWeather;
+    const reg = VW.CLIMATE_REGIONS[currentWeather.regionId];
+    $('#wx-input').value = currentWeather.province;
+    $('#wx-err').textContent = '';
+    $('#wx-suggest').hidden = true;
+    $('#wx-prov').textContent = `${currentWeather.province} · Tháng ${currentWeather.month}`;
+    $('#wx-region').textContent = currentWeather.regionName;
+    $('#wx-temp').textContent = currentWeather.tempRange;
+    $('#wx-ico').innerHTML = wxIcon(currentWeather.weather.icon);
+    $('#wx-name').textContent = currentWeather.weather.name;
+    $('#wx-note').textContent = currentWeather.monthNote;
+    $('#wx-reg-desc').textContent = currentWeather.regionSummary;
+    $('#wx-reset-month').hidden = !currentWeather.isOverride;
+
+    $('#wx-quick').innerHTML = VW.QUICK_PROVINCES.map(
+      (n) => `<button type="button" data-qprov="${esc(n)}"${n === currentWeather.province ? ' aria-current="true"' : ''}>${esc(shortProvince(n))}</button>`
+    ).join('');
+
+    $('#wx-months').innerHTML = Array.from({ length: 12 }, (_, idx) => {
+      const m = idx + 1;
+      const wid = reg && reg.months[m] ? reg.months[m][0] : 'nang_dep';
+      const wShort = (VW.WEATHER_TYPES[wid] && VW.WEATHER_TYPES[wid].short) || '';
+      return `<button type="button" role="radio" aria-checked="${m === currentWeather.month}" data-month="${m}"><span>Thg ${m}</span><small>${esc(wShort)}</small></button>`;
+    }).join('');
+
+    $('#wx-types').innerHTML = currentWeather.regionWeathers
+      .map((w) => {
+        const active = w.id === currentWeather.weather.id;
+        return `<button type="button" data-wtype="${esc(w.id)}" aria-pressed="${active}">${wxIcon(w.icon)}<span>${esc(w.short)}</span></button>`;
+      })
+      .join('');
+
+    updateWeatherSoundNote();
+  }
+
+  function applyWeather(patch = {}) {
+    if (!BanHoc.VietnamWeather) return;
+    const saved = Store.updateWeather(patch);
+    currentWeather = BanHoc.VietnamWeather.resolveWeather(saved.province, saved.month, saved.override);
+    updateHeaderWeather();
+    if (BanHoc.Desk && BanHoc.Desk.setWeather) BanHoc.Desk.setWeather(currentWeather);
+    if (audio) {
+      audio.setWeatherContext({
+        soundKind: currentWeather.weather.soundKind,
+        house: roomCtx.house,
+        time: roomCtx.time,
+        windowOpen: roomCtx.windowOpen,
+      });
+    }
+    if (!reader.hidden) drawTable();
+    if (PANELS.weather && !PANELS.weather.el.hidden) syncWeatherUi();
+  }
+
+  function renderProvinceSuggest(query) {
+    const box = $('#wx-suggest');
+    if (!box || !BanHoc.VietnamWeather) return;
+    const VW = BanHoc.VietnamWeather;
+    const matches = VW.searchProvinces(query, 7);
+    if (!matches.length) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.innerHTML = matches
+      .map((p) => {
+        const reg = VW.CLIMATE_REGIONS[p.region];
+        return `<button type="button" role="option" data-sprov="${esc(p.name)}"><span>${esc(p.name)}</span><small>${esc(reg ? reg.name : '')}</small></button>`;
+      })
+      .join('');
+    box.hidden = false;
+  }
+
+  function initWeatherUi() {
+    if (!BanHoc.VietnamWeather) return;
+    const VW = BanHoc.VietnamWeather;
+    const saved = Store.getWeather();
+    currentWeather = VW.resolveWeather(saved.province, saved.month, saved.override);
+    updateHeaderWeather();
+
+    const inp = $('#wx-input');
+    const suggest = $('#wx-suggest');
+    const err = $('#wx-err');
+
+    const submitProvince = () => {
+      const q = inp.value.trim();
+      const found = VW.findProvince(q);
+      if (!found) {
+        err.textContent = 'Chưa tìm thấy tỉnh/thành này. Thử nhập tên như Hà Nội, Huế, Đà Lạt, Sài Gòn, Sa Pa...';
+        return;
+      }
+      err.textContent = '';
+      suggest.hidden = true;
+      applyWeather({ province: found.name, override: null });
+    };
+
+    if (inp) {
+      inp.onfocus = () => { inp.select(); renderProvinceSuggest(inp.value); };
+      inp.oninput = () => { err.textContent = ''; renderProvinceSuggest(inp.value); };
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submitProvince(); }
+        else if (e.key === 'Escape' && !suggest.hidden) { e.preventDefault(); e.stopPropagation(); suggest.hidden = true; }
+      };
+    }
+    if ($('#wx-go')) $('#wx-go').onclick = submitProvince;
+    if (suggest) {
+      suggest.onclick = (e) => {
+        const b = e.target.closest('[data-sprov]');
+        if (!b) return;
+        suggest.hidden = true;
+        err.textContent = '';
+        applyWeather({ province: b.dataset.sprov, override: null });
+      };
+    }
+    if ($('#wx-quick')) {
+      $('#wx-quick').onclick = (e) => {
+        const b = e.target.closest('[data-qprov]');
+        if (!b) return;
+        applyWeather({ province: b.dataset.qprov, override: null });
+      };
+    }
+    if ($('#wx-months')) {
+      $('#wx-months').onclick = (e) => {
+        const b = e.target.closest('[data-month]');
+        if (!b) return;
+        applyWeather({ month: Number(b.dataset.month), override: null });
+      };
+    }
+    if ($('#wx-types')) {
+      $('#wx-types').onclick = (e) => {
+        const b = e.target.closest('[data-wtype]');
+        if (!b) return;
+        const wid = b.dataset.wtype;
+        applyWeather({ override: wid === currentWeather.naturalWeatherId ? null : wid });
+      };
+    }
+    if ($('#wx-reset-month')) {
+      $('#wx-reset-month').onclick = () => applyWeather({ override: null });
+    }
+    if ($('#wx-sound')) {
+      $('#wx-sound').onchange = (e) => {
+        if (e.target.checked) {
+          audio.setWeatherContext({
+            soundKind: currentWeather.weather.soundKind,
+            house: roomCtx.house,
+            time: roomCtx.time,
+            windowOpen: roomCtx.windowOpen,
+          });
+          audio.setAmbientScene('weather');
+          audio.setAmbientEnabled(true);
+        } else if (audio.ambientScene === 'weather') {
+          audio.setAmbientEnabled(false);
+        }
+        syncRoom();
+        updateWeatherSoundNote();
+      };
+    }
+    if ($('#wx-open-audio')) {
+      $('#wx-open-audio').onclick = () => openPanel('audio');
+    }
+  }
 
   function musicInfo() {
     if (!music) return null;
@@ -762,9 +996,18 @@
       const b = e.target.closest('button');
       if (!b) return;
       const k = b.dataset.room;
+      if (k === 'weather' && currentWeather) {
+        audio.setWeatherContext({
+          soundKind: currentWeather.weather.soundKind,
+          house: roomCtx.house,
+          time: roomCtx.time,
+          windowOpen: roomCtx.windowOpen,
+        });
+      }
       if (k) audio.setAmbientScene(k);
       audio.setAmbientEnabled(Boolean(k));
       syncRoom();
+      updateWeatherSoundNote();
       $(`#room [data-room="${k}"]`).focus({ preventScroll: true });
     };
     $('#room-volume').oninput = (e) => { audio.setAmbientVolume(e.target.value / 100); setLevel('room', e.target.value); };
@@ -831,16 +1074,45 @@
   ['dragover', 'drop'].forEach((t) => global.addEventListener(t, (e) => e.preventDefault()));
 
   startAudio();
+  initWeatherUi();
+  if (audio && currentWeather) {
+    audio.setWeatherContext({
+      soundKind: currentWeather.weather.soundKind,
+      house: roomCtx.house,
+      time: roomCtx.time,
+      windowOpen: roomCtx.windowOpen,
+    });
+  }
   syncFull();
 
   BanHoc.App = {
     openBook,
     musicInfo,
     openAudio: () => openPanel('audio'),
+    openWeather: () => openPanel('weather'),
+    getWeather: () => currentWeather,
+    syncWeatherContext: (patch = {}) => {
+      if (patch.house) roomCtx.house = patch.house;
+      if (patch.time) roomCtx.time = patch.time;
+      if (typeof patch.windowOpen === 'boolean') roomCtx.windowOpen = patch.windowOpen;
+      if (audio) {
+        audio.setWeatherContext({
+          soundKind: currentWeather ? currentWeather.weather.soundKind : 'breeze_birds',
+          house: roomCtx.house,
+          time: roomCtx.time,
+          windowOpen: roomCtx.windowOpen,
+        });
+      }
+      updateWeatherSoundNote();
+    },
+    triggerThunder: (intensity) => { if (audio) audio.triggerThunder(intensity); },
     isPanelOpen: () => Boolean(panel),
     setLighting: (mode) => {
       Store.setLighting(mode);
+      roomCtx.time = LIGHT_TO_TIME_APP[mode] || 'sang';
       if (BanHoc.Desk) BanHoc.Desk.setLighting(mode);
+      if (audio) audio.setWeatherContext({ time: roomCtx.time });
+      updateWeatherSoundNote();
     },
     info: () => book && { page, spread, pageW, pageH, pages: book.pageCount, state: flip && flip.getState(), ready: sheets.filter((s) => s.classList.contains('ready')).length },
   };

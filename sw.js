@@ -7,7 +7,7 @@
  *   (such as YouTube IFrame Player API) so PDF streaming and background music are never impacted.
  */
 
-const CACHE_NAME = 'ban-hoc-tuoi-tho-shell-v24';
+const CACHE_NAME = 'ban-hoc-tuoi-tho-shell-v25';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -16,6 +16,7 @@ const APP_SHELL_ASSETS = [
   './desk.css',
   './manifest.json',
   './js/storage.js',
+  './js/vietnam-weather.js',
   './js/library-catalog.js',
   './js/music-player.js',
   './js/audio-engine.js',

@@ -26,6 +26,12 @@
 #library-view .seg button:hover { background:#f5ebd3 }
 #library-view .seg [aria-pressed=true] { background:#5a2f12;color:#fff }
 #library-view .seg [aria-pressed=true]:hover { background:#5a2f12 }
+#library-view #btn-weather { display:inline-flex;align-items:center;gap:7px;min-height:50px;padding:0 13px;border-radius:9px;background:#eadcbe;color:#5a2f12;font-weight:600;font-size:14.5px;max-width:205px;flex:0 1 auto }
+#library-view #btn-weather:hover { background:#f5ebd3 }
+#library-view #btn-weather[aria-expanded=true] { background:#5a2f12;color:#fff }
+#library-view #wx-head-ico { display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;flex:none }
+#library-view #wx-head-ico svg { width:19px;height:19px;display:block }
+#library-view #wx-head-txt { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 #library-view #stage { position:relative;flex:1;min-height:0;overflow:hidden }
 #library-view #c { position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .22s }
 #library-view #c.sw { opacity:0 }
@@ -81,10 +87,13 @@
 }
 @media(max-width:1240px) {
   #library-view #desk-head { padding:8px 16px;gap:10px }
+  #library-view .seg button { padding:0 10px;font-size:14px }
+  #library-view #btn-weather { padding:0 10px;font-size:13.5px;max-width:168px }
 }
 #library-view.pt #desk-head { flex-wrap:wrap;gap:6px;padding:8px 12px }
-#library-view.pt .brand { flex:1 1 100% }
+#library-view.pt .brand { flex:1 1 auto;min-width:0;margin-right:0 }
 #library-view.pt .brand b { font-size:20px }
+#library-view.pt #btn-weather { flex:0 0 auto;min-height:42px;padding:0 10px;font-size:13.5px;max-width:170px }
 #library-view.pt .seg { flex:1 1 100% }
 #library-view.pt .seg button { flex:1;padding:0 6px;font-size:14px }
 #library-view.pt .bk { display:none }
@@ -95,6 +104,7 @@
 @media(min-width:560px) {
   #library-view.pt #desk-head { flex-wrap:nowrap }
   #library-view.pt .brand { flex:0 0 auto }
+  #library-view.pt #btn-weather { flex:0 1 auto;max-width:146px;padding:0 8px;font-size:13px }
   #library-view.pt .seg { flex:1 1 auto }
   #library-view.pt .seg button { padding:0 5px;font-size:13.5px }
   #library-view.pt .brand b { font-size:17px }
@@ -110,10 +120,12 @@
 }
 /* nút lún xuống khi bấm */
 #library-view .seg button,
+#library-view #btn-weather,
 #library-view #cover button,
 #library-view #strip button,
 #library-view #plain-radio { transition:transform .15s cubic-bezier(.23,1,.32,1),background-color .18s,color .18s }
 #library-view .seg button:active,
+#library-view #btn-weather:active,
 #library-view #cover button:active,
 #library-view #strip button:active,
 #library-view #plain-radio:active { transform:scale(.96) }

@@ -31,6 +31,7 @@
   <main id="library-view">
     <header id="desk-head">
       <div class="brand"><b>Bàn Học Tuổi Thơ</b></div>
+      <button type="button" id="btn-weather" aria-expanded="false" aria-haspopup="dialog" title="Chọn tỉnh thành và tháng để xem thời tiết thực tế"><span id="wx-head-ico" aria-hidden="true"></span><span id="wx-head-txt">Hà Nội · T12</span></button>
       <div class="seg" id="house" role="group" aria-label="Kiểu nhà"><button type="button" data-v="la">Nhà lá</button><button type="button" data-v="ton">Nhà tôn</button><button type="button" data-v="tuong">Nhà tường</button><button type="button" data-v="go">Nhà gỗ</button></div>
       <div class="seg" id="time" role="group" aria-label="Buổi trong ngày"><button type="button" data-v="sang">Sáng</button><button type="button" data-v="trua">Trưa</button><button type="button" data-v="toi">Tối</button></div>
       <button type="button" id="plain-radio">Âm thanh</button>
@@ -116,6 +117,56 @@
     </div>
   </aside>
 
+  <aside id="weather-panel" class="panel" role="dialog" aria-modal="true" aria-label="Thời tiết theo vùng miền" hidden>
+    <header><h2>Thời tiết</h2><button type="button" data-close>Đóng</button></header>
+    <div class="scroll">
+      <section class="wx-sec">
+        <label class="wx-lbl" for="wx-input">Nhập tỉnh / thành phố ở Việt Nam</label>
+        <div class="wx-search">
+          <input id="wx-input" type="text" placeholder="VD: Hà Nội, Huế, Đà Lạt, Sài Gòn, Sa Pa..." autocomplete="off" spellcheck="false">
+          <button type="button" id="wx-go">Xem</button>
+        </div>
+        <div id="wx-suggest" role="listbox" aria-label="Gợi ý tỉnh thành" hidden></div>
+        <p id="wx-err" role="alert"></p>
+        <div id="wx-quick" aria-label="Tỉnh đại diện các vùng khí hậu"></div>
+      </section>
+      <section class="wx-sec">
+        <div id="wx-card">
+          <div class="wx-card-top">
+            <div>
+              <b id="wx-prov"></b>
+              <span id="wx-region" class="wx-badge"></span>
+            </div>
+            <span id="wx-temp" class="wx-temp"></span>
+          </div>
+          <div class="wx-card-main">
+            <span id="wx-ico" class="wx-ico" aria-hidden="true"></span>
+            <div>
+              <strong id="wx-name"></strong>
+              <p id="wx-note"></p>
+            </div>
+          </div>
+          <p id="wx-reg-desc"></p>
+          <button type="button" id="wx-reset-month" hidden>Về đúng thời tiết tháng này</button>
+        </div>
+      </section>
+      <section class="wx-sec">
+        <h3 class="wx-sub">Chọn tháng trong năm</h3>
+        <div id="wx-months" role="radiogroup" aria-label="Tháng trong năm"></div>
+      </section>
+      <section class="wx-sec">
+        <h3 class="wx-sub">Các kiểu thời tiết đặc trưng của vùng này</h3>
+        <div id="wx-types"></div>
+      </section>
+      <section class="wx-sec">
+        <h3 class="wx-sub">Âm thanh thời tiết</h3>
+        <label class="line"><input type="checkbox" id="wx-sound">Bật tiếng mưa gió theo thời tiết</label>
+        <p id="wx-sound-note"></p>
+        <button type="button" id="wx-open-audio">Mở bảng âm thanh &amp; nhạc nền</button>
+      </section>
+    </div>
+  </aside>
+
   <p id="toast" role="status"></p>
 
   <!-- Vendored Offline Libraries (PDF.js + StPageFlip) -->
@@ -125,6 +176,7 @@
 
   <!-- Application Modules -->
   <script src="./js/storage.js"></script>
+  <script src="./js/vietnam-weather.js"></script>
   <script src="./js/library-catalog.js"></script>
   <script src="./js/music-player.js"></script>
   <script src="./js/audio-engine.js"></script>

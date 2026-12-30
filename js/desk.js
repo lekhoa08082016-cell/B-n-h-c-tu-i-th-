@@ -66,7 +66,7 @@ function plainShelf() {
   const el = () => $(`#strip [data-i="${cur}"]`);
   const none = () => {};
   return {
-    show: mark, wake: none, setTime: none, pause: none, resume: none,
+    show: mark, wake: none, setTime: none, setWeather: none, pause: none, resume: none,
     current: () => cur,
     anchor: () => el().querySelector('img').getBoundingClientRect(),
     focus: () => el().focus({ preventScroll: true }),
@@ -228,9 +228,12 @@ function onMusic(m) {
 const ctx = {
   house: Storage.getHouse(),
   time: LIGHT_TO_TIME[Storage.getLighting()],
+  weather: App() && App().getWeather ? App().getWeather() : null,
   start: cur,
-  onHouse: (k) => Storage.setHouse(k),
-  onTime: (k) => App().setLighting(TIME_TO_LIGHT[k]),
+  onHouse: (k) => { Storage.setHouse(k); if (App() && App().syncWeatherContext) App().syncWeatherContext({ house: k }); },
+  onTime: (k) => { App().setLighting(TIME_TO_LIGHT[k]); if (App() && App().syncWeatherContext) App().syncWeatherContext({ time: k }); },
+  onWindow: (open) => { if (App() && App().syncWeatherContext) App().syncWeatherContext({ windowOpen: open }); },
+  onThunder: (intensity) => { if (App() && App().triggerThunder) App().triggerThunder(intensity); },
   onRadio: openAudio,
   onUp: openCover,
   // mất hẳn card đồ họa: chuyển sang kệ sách thường để vẫn mở được sách
@@ -240,6 +243,7 @@ const ctx = {
 window.BanHoc.Desk = {
   onMusic,
   setLighting: (mode) => { if (scene) scene.setTime(LIGHT_TO_TIME[mode]); },
+  setWeather: (wx) => { if (scene && scene.setWeather) scene.setWeather(wx); },
   pause: () => { if (scene) scene.pause(); },
   resume: () => { if (!scene) return; scene.resume(); if (opened) fillCover(scene.current()); },
   home: closeCover,
@@ -263,4 +267,7 @@ for (const f of ['600 18px Lexend', '700 60px Lexend', '400 18px Lexend']) docum
 if (App()) {
   onMusic(App().musicInfo());
   scene.setTime(LIGHT_TO_TIME[Storage.getLighting()]);
+  if (App().getWeather && scene.setWeather) scene.setWeather(App().getWeather());
+  const inf = scene.info && scene.info();
+  if (inf && App().syncWeatherContext) App().syncWeatherContext({ house: inf.house, time: inf.time, windowOpen: inf.windowOpen });
 }

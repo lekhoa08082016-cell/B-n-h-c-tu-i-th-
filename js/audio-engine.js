@@ -5,6 +5,11 @@
 
   const AMBIENT_SCENES = [
     {
+      id: 'weather',
+      name: 'Theo thời tiết ngoài cửa',
+      desc: 'Tự đổi theo tỉnh, tháng, mái nhà và đóng/mở cửa sổ',
+    },
+    {
       id: 'morning_class',
       name: 'Sáng trong lớp',
       desc: 'Gió nhẹ qua cửa sổ & tiếng ve râm ran xa xa',
@@ -38,11 +43,20 @@
       this.ambientScene = saved.ambientScene;
       this.ambientVolume = saved.ambientVolume;
 
+      // Weather & room context for dynamic outdoor soundscape
+      this.weatherKind = 'breeze_birds';
+      this.houseKind = 'la';
+      this.timeKind = 'sang';
+      this.windowOpen = true;
+
       // Active ambient graph references
       this.ambientMaster = null;
+      this.windowFilter = null;
+      this.windowTrim = null;
       this.ambientNodes = [];
       this.ambientTimers = [];
       this.activeSceneRunning = null;
+      this.sceneGeneration = 0;
       this._loadPaper();
     }
 
@@ -218,13 +232,79 @@
       }
     }
 
+    setWeatherContext(next = {}) {
+      const prevKind = this.weatherKind;
+      const prevHouse = this.houseKind;
+      const prevTime = this.timeKind;
+      if (next.soundKind) this.weatherKind = next.soundKind;
+      if (next.house) this.houseKind = next.house;
+      if (next.time) this.timeKind = next.time;
+      if (typeof next.windowOpen === 'boolean') this.setWindowOpen(next.windowOpen);
+
+      const changed =
+        this.weatherKind !== prevKind ||
+        this.houseKind !== prevHouse ||
+        this.timeKind !== prevTime;
+
+      if (changed && this.ambientEnabled && this.ambientScene === 'weather') {
+        this._startAmbientScene('weather');
+      }
+    }
+
+    setWindowOpen(isOpen) {
+      this.windowOpen = Boolean(isOpen);
+      if (!this.ctx || !this.windowFilter || !this.windowTrim) return;
+      const now = this.ctx.currentTime;
+      const muffle = this.activeSceneRunning === 'weather' && !this.windowOpen;
+      const freq = muffle ? 1050 : 18000;
+      const gain = muffle ? 0.72 : 1.0;
+      try {
+        this.windowFilter.frequency.setTargetAtTime(freq, now, 0.18);
+        this.windowTrim.gain.setTargetAtTime(gain, now, 0.18);
+      } catch (_e) {}
+    }
+
+    triggerThunder(intensity = 1) {
+      if (!this.ambientEnabled || this.ambientScene !== 'weather' || !this.ctx || !this.windowFilter || !this.brownBuffer) {
+        return;
+      }
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const dur = 2.6 + Math.random() * 2.2;
+      const amp = Math.min(0.65, 0.34 * Math.max(0.5, intensity));
+
+      const src = ctx.createBufferSource();
+      src.buffer = this.brownBuffer;
+      src.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(240 + Math.random() * 140, now);
+      lp.frequency.exponentialRampToValueAtTime(62, now + dur);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(amp * 0.42, now + 0.55);
+      g.gain.linearRampToValueAtTime(amp * 0.72, now + 0.92);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(this.windowFilter);
+      src.start(now, Math.random() * 1.5, dur + 0.08);
+    }
+
     _stopAmbientScene() {
+      this.sceneGeneration++;
       this.ambientTimers.forEach((id) => clearTimeout(id));
       this.ambientTimers = [];
 
       const oldMaster = this.ambientMaster;
       const oldNodes = this.ambientNodes;
       this.ambientMaster = null;
+      this.windowFilter = null;
+      this.windowTrim = null;
       this.ambientNodes = [];
       this.activeSceneRunning = null;
 
@@ -256,6 +336,7 @@
       if (!ctx) return;
 
       this._stopAmbientScene();
+      const gen = this.sceneGeneration;
       this.activeSceneRunning = sceneId;
 
       const master = ctx.createGain();
@@ -265,16 +346,463 @@
       master.connect(ctx.destination);
       this.ambientMaster = master;
 
-      if (sceneId === 'morning_class') {
-        this._buildMorningClassScene(ctx, master);
+      const winFilter = ctx.createBiquadFilter();
+      winFilter.type = 'lowpass';
+      const applyMuffle = sceneId === 'weather';
+      winFilter.frequency.setValueAtTime(applyMuffle && !this.windowOpen ? 1050 : 18000, now);
+
+      const winTrim = ctx.createGain();
+      winTrim.gain.setValueAtTime(applyMuffle && !this.windowOpen ? 0.72 : 1.0, now);
+
+      winFilter.connect(winTrim);
+      winTrim.connect(master);
+      this.windowFilter = winFilter;
+      this.windowTrim = winTrim;
+      this.ambientNodes.push(winFilter, winTrim);
+
+      if (sceneId === 'weather') {
+        this._buildWeatherScene(ctx, winFilter, gen);
+      } else if (sceneId === 'morning_class') {
+        this._buildMorningClassScene(ctx, winFilter, gen);
       } else if (sceneId === 'summer_noon') {
-        this._buildSummerNoonFanScene(ctx, master);
+        this._buildSummerNoonFanScene(ctx, winFilter);
       } else if (sceneId === 'night_study') {
-        this._buildNightStudyRainScene(ctx, master);
+        this._buildNightStudyRainScene(ctx, winFilter, gen);
       }
     }
 
-    _buildMorningClassScene(ctx, master) {
+    _buildWeatherScene(ctx, target, gen) {
+      const kind = this.weatherKind || 'breeze_birds';
+      const house = this.houseKind || 'la';
+      const isNight = this.timeKind === 'toi';
+
+      if (kind === 'breeze_birds' || kind === 'spring_birds') {
+        this._addWindLayer(ctx, target, {
+          freq: 330,
+          modDepth: 140,
+          lfoRate: 0.11,
+          gain: 0.24,
+        });
+        if (isNight) {
+          this._scheduleLoop(gen, () => this._playNightCricket(ctx, target), 2200, 3400);
+        } else {
+          const minMs = kind === 'spring_birds' ? 2400 : 3800;
+          const spanMs = kind === 'spring_birds' ? 4200 : 5800;
+          this._scheduleLoop(gen, () => this._playDistantBirdChirp(ctx, target), minMs, spanMs);
+        }
+        return;
+      }
+
+      if (kind === 'summer_cicada' || kind === 'hot_cicada') {
+        this._addWindLayer(ctx, target, {
+          freq: 380,
+          modDepth: 165,
+          lfoRate: 0.13,
+          gain: kind === 'hot_cicada' ? 0.28 : 0.24,
+        });
+        if (isNight) {
+          this._scheduleLoop(gen, () => this._playNightCricket(ctx, target), 1700, 2600);
+        } else {
+          this._addCicadaLayer(ctx, target, kind === 'hot_cicada' ? 0.088 : 0.062);
+          this._scheduleLoop(gen, () => this._playDistantBirdChirp(ctx, target), 5200, 7000);
+        }
+        return;
+      }
+
+      if (kind === 'hot_wind') {
+        // Gió Lào khô nóng: gió giật từng cơn mạnh qua hàng cây khô
+        this._addWindLayer(ctx, target, {
+          freq: 460,
+          q: 0.85,
+          modDepth: 260,
+          lfoRate: 0.19,
+          gain: 0.44,
+        });
+        this._addWindLayer(ctx, target, {
+          buffer: this.brownBuffer,
+          freq: 190,
+          q: 0.6,
+          modDepth: 85,
+          lfoRate: 0.12,
+          gain: 0.34,
+        });
+        if (!isNight) this._addCicadaLayer(ctx, target, 0.045);
+        this._scheduleLoop(gen, () => this._playDryLeafRustle(ctx, target, 0.14), 2000, 3600);
+        return;
+      }
+
+      if (kind === 'autumn_breeze') {
+        this._addWindLayer(ctx, target, {
+          freq: 360,
+          q: 0.75,
+          modDepth: 170,
+          lfoRate: 0.14,
+          gain: 0.3,
+        });
+        this._scheduleLoop(gen, () => this._playDryLeafRustle(ctx, target, 0.09), 3400, 5600);
+        if (isNight) {
+          this._scheduleLoop(gen, () => this._playNightCricket(ctx, target), 2600, 3800);
+        } else {
+          this._scheduleLoop(gen, () => this._playDistantBirdChirp(ctx, target), 5000, 7500);
+        }
+        return;
+      }
+
+      if (kind === 'mist_morning') {
+        this._addWindLayer(ctx, target, {
+          freq: 260,
+          q: 0.6,
+          modDepth: 80,
+          lfoRate: 0.08,
+          gain: 0.2,
+        });
+        if (isNight) {
+          this._scheduleLoop(gen, () => this._playNightCricket(ctx, target), 3400, 4800);
+        } else {
+          this._scheduleLoop(gen, () => this._playDistantBirdChirp(ctx, target), 5400, 8200);
+        }
+        return;
+      }
+
+      if (kind === 'winter_wind') {
+        // Gió mùa Đông Bắc thổi lạnh và tiếng rít khẽ qua khe cửa
+        this._addWindLayer(ctx, target, {
+          freq: 310,
+          q: 0.85,
+          modDepth: 185,
+          lfoRate: 0.16,
+          gain: 0.38,
+        });
+        this._addWindLayer(ctx, target, {
+          freq: 740,
+          q: 4.2,
+          modDepth: 190,
+          lfoRate: 0.13,
+          gain: 0.095,
+        });
+        return;
+      }
+
+      if (kind === 'drizzle') {
+        // Mưa phùn / nồm ẩm: màn mưa bụi mịn + giọt nhỏ giọt đều ngoài hiên
+        this._addWindLayer(ctx, target, {
+          freq: 290,
+          q: 0.65,
+          modDepth: 95,
+          lfoRate: 0.09,
+          gain: 0.2,
+        });
+        this._addDrizzleLayer(ctx, target, 0.19);
+        this._scheduleLoop(gen, () => this._playEavesDrip(ctx, target, 0.045), 900, 2200);
+        return;
+      }
+
+      // Các kiểu mưa rào / mưa dầm / mưa lớn / mưa bão theo đúng chất liệu mái từng kiểu nhà
+      const cfg =
+        kind === 'storm'
+          ? { rain: 0.56, wash: 0.44, dropMin: 32, dropSpan: 65, wind: 0.44, whistle: true }
+          : kind === 'rain_heavy'
+          ? { rain: 0.5, wash: 0.38, dropMin: 40, dropSpan: 80, wind: 0.28, whistle: false }
+          : kind === 'rain_steady'
+          ? { rain: 0.4, wash: 0.3, dropMin: 65, dropSpan: 130, wind: 0.16, whistle: false }
+          : { rain: 0.35, wash: 0.25, dropMin: 75, dropSpan: 165, wind: 0.14, whistle: false };
+
+      this._addHouseRainLayer(ctx, target, house, cfg.rain, cfg.wash);
+      if (cfg.wind > 0) {
+        this._addWindLayer(ctx, target, {
+          freq: cfg.whistle ? 420 : 320,
+          q: 0.8,
+          modDepth: cfg.whistle ? 240 : 140,
+          lfoRate: cfg.whistle ? 0.21 : 0.14,
+          gain: cfg.wind,
+        });
+      }
+      if (cfg.whistle) {
+        this._addWindLayer(ctx, target, {
+          freq: 680,
+          q: 3.6,
+          modDepth: 210,
+          lfoRate: 0.17,
+          gain: 0.085,
+        });
+      }
+
+      this._scheduleLoop(
+        gen,
+        () => this._playRoofDrop(ctx, target, house, kind === 'storm' || kind === 'rain_heavy' ? 1.2 : 0.9),
+        cfg.dropMin,
+        cfg.dropSpan
+      );
+
+      if (house === 'tuong' || house === 'go') {
+        this._scheduleLoop(gen, () => this._playEavesDrip(ctx, target, 0.042), 580, 1450);
+      }
+
+      if (isNight && (kind === 'rain_shower' || kind === 'rain_steady')) {
+        this._scheduleLoop(gen, () => this._playNightCricket(ctx, target), 2600, 3800);
+      }
+    }
+
+    _scheduleLoop(gen, fn, minMs, spanMs) {
+      const tick = () => {
+        if (this.sceneGeneration !== gen || !this.ambientMaster) return;
+        const tid = setTimeout(() => {
+          if (this.sceneGeneration !== gen || !this.ambientMaster) return;
+          fn();
+          tick();
+        }, minMs + Math.random() * spanMs);
+        this.ambientTimers.push(tid);
+      };
+      tick();
+    }
+
+    _addWindLayer(ctx, target, { buffer, freq = 340, q = 0.65, modDepth = 150, lfoRate = 0.11, gain = 0.3 }) {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer || this.pinkBuffer;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(freq, now);
+      bp.Q.setValueAtTime(q, now);
+
+      const lfo = ctx.createOscillator();
+      lfo.frequency.setValueAtTime(lfoRate, now);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(modDepth, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(bp.frequency);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, now);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(target);
+
+      src.start(now, Math.random() * 2);
+      lfo.start(now);
+      this.ambientNodes.push(src, bp, lfo, lfoGain, g);
+    }
+
+    _addCicadaLayer(ctx, target, level = 0.065) {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.pinkBuffer;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(4650, now);
+      bp.Q.setValueAtTime(6.0, now);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(6200, now);
+
+      const pulseGain = ctx.createGain();
+      pulseGain.gain.setValueAtTime(level, now);
+      const pulseLfo = ctx.createOscillator();
+      pulseLfo.frequency.setValueAtTime(16.5, now);
+      const pulseDepth = ctx.createGain();
+      pulseDepth.gain.setValueAtTime(level * 0.38, now);
+      pulseLfo.connect(pulseDepth);
+      pulseDepth.connect(pulseGain.gain);
+
+      const swellGain = ctx.createGain();
+      swellGain.gain.setValueAtTime(0.62, now);
+      const swellLfo = ctx.createOscillator();
+      swellLfo.frequency.setValueAtTime(0.085, now);
+      const swellDepth = ctx.createGain();
+      swellDepth.gain.setValueAtTime(0.35, now);
+      swellLfo.connect(swellDepth);
+      swellDepth.connect(swellGain.gain);
+
+      src.connect(bp);
+      bp.connect(lp);
+      lp.connect(pulseGain);
+      pulseGain.connect(swellGain);
+      swellGain.connect(target);
+
+      src.start(now);
+      pulseLfo.start(now);
+      swellLfo.start(now);
+      this.ambientNodes.push(src, bp, lp, pulseGain, pulseLfo, pulseDepth, swellGain, swellLfo, swellDepth);
+    }
+
+    _addDrizzleLayer(ctx, target, level = 0.18) {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.pinkBuffer;
+      src.loop = true;
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(900, now);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(3600, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(level, now);
+
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(g);
+      g.connect(target);
+      src.start(now);
+      this.ambientNodes.push(src, hp, lp, g);
+    }
+
+    _addHouseRainLayer(ctx, target, house, rainLevel, washLevel) {
+      const now = ctx.currentTime;
+      const rainSrc = ctx.createBufferSource();
+      rainSrc.buffer = this.pinkBuffer;
+      rainSrc.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      const peak = ctx.createBiquadFilter();
+      peak.type = 'peaking';
+
+      if (house === 'ton') {
+        lp.frequency.setValueAtTime(2300, now);
+        peak.frequency.setValueAtTime(820, now);
+        peak.Q.setValueAtTime(1.5, now);
+        peak.gain.setValueAtTime(5.5, now);
+      } else if (house === 'la') {
+        lp.frequency.setValueAtTime(1450, now);
+        peak.frequency.setValueAtTime(540, now);
+        peak.Q.setValueAtTime(0.9, now);
+        peak.gain.setValueAtTime(3.2, now);
+      } else {
+        // Nhà tường & Nhà gỗ: tiếng mưa qua mái ngói/mái hiên ấm và trầm hơn
+        lp.frequency.setValueAtTime(1200, now);
+        peak.frequency.setValueAtTime(420, now);
+        peak.Q.setValueAtTime(0.85, now);
+        peak.gain.setValueAtTime(2.0, now);
+      }
+
+      const rainGain = ctx.createGain();
+      rainGain.gain.setValueAtTime(rainLevel, now);
+
+      rainSrc.connect(lp);
+      lp.connect(peak);
+      peak.connect(rainGain);
+      rainGain.connect(target);
+
+      const washSrc = ctx.createBufferSource();
+      washSrc.buffer = this.brownBuffer;
+      washSrc.loop = true;
+      const washLP = ctx.createBiquadFilter();
+      washLP.type = 'lowpass';
+      washLP.frequency.setValueAtTime(house === 'ton' ? 360 : 280, now);
+      const washGain = ctx.createGain();
+      washGain.gain.setValueAtTime(washLevel, now);
+
+      washSrc.connect(washLP);
+      washLP.connect(washGain);
+      washGain.connect(target);
+
+      rainSrc.start(now);
+      washSrc.start(now);
+      this.ambientNodes.push(rainSrc, lp, peak, rainGain, washSrc, washLP, washGain);
+    }
+
+    _playRoofDrop(ctx, target, house, scale = 1) {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.whiteBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      const g = ctx.createGain();
+
+      let amp = (0.028 + Math.random() * 0.055) * scale;
+      let decay = 0.028 + Math.random() * 0.022;
+
+      if (house === 'ton') {
+        bp.frequency.setValueAtTime(1050 + Math.random() * 2200, now);
+        bp.Q.setValueAtTime(4.5, now);
+      } else if (house === 'la') {
+        bp.frequency.setValueAtTime(460 + Math.random() * 680, now);
+        bp.Q.setValueAtTime(2.1, now);
+        amp *= 0.92;
+        decay = 0.036 + Math.random() * 0.028;
+      } else {
+        bp.frequency.setValueAtTime(680 + Math.random() * 920, now);
+        bp.Q.setValueAtTime(2.8, now);
+        amp *= 0.72;
+      }
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+      src.connect(bp);
+      bp.connect(g);
+      if (typeof ctx.createStereoPanner === 'function') {
+        const pan = ctx.createStereoPanner();
+        pan.pan.setValueAtTime(Math.random() * 1.4 - 0.7, now);
+        g.connect(pan);
+        pan.connect(target);
+      } else {
+        g.connect(target);
+      }
+      src.start(now, Math.random() * 2, 0.075);
+    }
+
+    _playEavesDrip(ctx, target, amp = 0.045) {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const base = 920 + Math.random() * 680;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.055);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp * (0.65 + Math.random() * 0.6), now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+
+      osc.connect(g);
+      if (typeof ctx.createStereoPanner === 'function') {
+        const pan = ctx.createStereoPanner();
+        pan.pan.setValueAtTime(Math.random() * 1.2 - 0.6, now);
+        g.connect(pan);
+        pan.connect(target);
+      } else {
+        g.connect(target);
+      }
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    _playDryLeafRustle(ctx, target, amp = 0.1) {
+      const now = ctx.currentTime;
+      const dur = 0.45 + Math.random() * 0.55;
+      const src = ctx.createBufferSource();
+      src.buffer = this.pinkBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1600 + Math.random() * 1100, now);
+      bp.Q.setValueAtTime(1.8, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp, now + dur * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(target);
+      src.start(now, Math.random() * 2, dur + 0.05);
+    }
+
+    _buildMorningClassScene(ctx, master, gen) {
       const now = ctx.currentTime;
       const windSrc = ctx.createBufferSource();
       windSrc.buffer = this.pinkBuffer;
@@ -347,16 +875,7 @@
         cicadaSrc, cicadaBP1, cicadaLP, pulseGain, pulseLfo, pulseDepth, swellGain, swellLfo, swellDepth
       );
 
-      const scheduleBird = () => {
-        if (this.activeSceneRunning !== 'morning_class' || !this.ambientMaster) return;
-        const tid = setTimeout(() => {
-          if (this.activeSceneRunning !== 'morning_class' || !this.ambientMaster) return;
-          this._playDistantBirdChirp(ctx, master);
-          scheduleBird();
-        }, 3800 + Math.random() * 6200);
-        this.ambientTimers.push(tid);
-      };
-      scheduleBird();
+      this._scheduleLoop(gen, () => this._playDistantBirdChirp(ctx, master), 3800, 6200);
     }
 
     _playDistantBirdChirp(ctx, master) {
@@ -461,7 +980,7 @@
       );
     }
 
-    _buildNightStudyRainScene(ctx, master) {
+    _buildNightStudyRainScene(ctx, master, gen) {
       const now = ctx.currentTime;
       const rainSrc = ctx.createBufferSource();
       rainSrc.buffer = this.pinkBuffer;
@@ -502,27 +1021,8 @@
       washSrc.start(now);
       this.ambientNodes.push(rainSrc, rainLP, rainTinPeak, rainGain, washSrc, washLP, washGain);
 
-      const scheduleDrop = () => {
-        if (this.activeSceneRunning !== 'night_study' || !this.ambientMaster) return;
-        const tid = setTimeout(() => {
-          if (this.activeSceneRunning !== 'night_study' || !this.ambientMaster) return;
-          this._playTinRaindrop(ctx, master);
-          scheduleDrop();
-        }, 55 + Math.random() * 145);
-        this.ambientTimers.push(tid);
-      };
-      scheduleDrop();
-
-      const scheduleCricket = () => {
-        if (this.activeSceneRunning !== 'night_study' || !this.ambientMaster) return;
-        const tid = setTimeout(() => {
-          if (this.activeSceneRunning !== 'night_study' || !this.ambientMaster) return;
-          this._playNightCricket(ctx, master);
-          scheduleCricket();
-        }, 1900 + Math.random() * 2800);
-        this.ambientTimers.push(tid);
-      };
-      scheduleCricket();
+      this._scheduleLoop(gen, () => this._playTinRaindrop(ctx, master), 55, 145);
+      this._scheduleLoop(gen, () => this._playNightCricket(ctx, master), 1900, 2800);
     }
 
     _playTinRaindrop(ctx, master) {
