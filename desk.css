@@ -1,0 +1,163 @@
+/* Màn chính: góc học tập 3D và trang bìa. Tất cả nằm trong #library-view nên không đụng tới trình đọc. */
+#library-view {
+  --giay:#fbf5e6;
+  --giay2:#eadcbe;
+  --nau:#5a2f12;
+  --do:#a8174b;
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:#cdb893;
+  color:#3a2414;
+  font-family:"Be Vietnam Pro",sans-serif;
+}
+#library-view h1,
+#library-view p { margin:0 }
+#library-view button { font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer }
+#library-view :focus-visible { outline:3px solid #0b5f8f;outline-offset:2px }
+#library-view #desk-head { flex:none;background:#fbf5e6;display:flex;align-items:center;gap:18px;padding:10px 28px;min-height:72px;box-shadow:0 1px 0 #cbb48c;z-index:5 }
+#library-view .brand { margin-right:auto }
+#library-view .brand b { font:600 25px/1.2 Mali,cursive;color:#5a2f12;display:block;white-space:nowrap }
+#library-view .brand span { font-size:14px }
+#library-view .seg { display:flex;background:#eadcbe;border-radius:9px;padding:3px }
+#library-view .seg button { min-height:44px;padding:0 14px;border-radius:7px;font-weight:500;font-size:15px;white-space:nowrap }
+#library-view .seg button:hover { background:#f5ebd3 }
+#library-view .seg [aria-pressed=true] { background:#5a2f12;color:#fff }
+#library-view .seg [aria-pressed=true]:hover { background:#5a2f12 }
+#library-view #stage { position:relative;flex:1;min-height:0;overflow:hidden }
+#library-view #c { position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .22s }
+#library-view #c.sw { opacity:0 }
+#library-view .pin { position:absolute;left:0;top:0 }
+#library-view .bk { display:flex;align-items:flex-end;justify-content:center;border-radius:4px }
+#library-view .bk span { background:#fbf5e6;border-radius:4px;padding:3px 8px;font-size:13px;font-weight:500;white-space:nowrap;transform:translateY(50%);box-shadow:0 1px 3px #0006 }
+#library-view .bk span br { display:none }
+#library-view .bk i { font-style:normal }
+#library-view .nar .bk span { text-align:center;line-height:1.25;font-size:12.5px;padding:2px 6px;transform:translateY(86%) }
+#library-view .nar .bk br { display:inline }
+#library-view .nar .bk i { display:none }
+#library-view .bk[aria-current=true] span { background:#a8174b;color:#fff }
+#library-view #up,
+#library-view #cas,
+#library-view #win { border-radius:4px;cursor:pointer }
+#library-view #strip { display:none }
+#library-view #err { position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center }
+#library-view #err[hidden] { display:none }
+#library-view #cover { position:fixed;inset:0;z-index:20;color:var(--ink);font-family:Lexend,sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:auto }
+#library-view #cover[hidden] { display:none }
+#library-view #cover :focus-visible { outline-color:var(--ink) }
+#library-view #cover nav { display:flex;gap:6px;padding:14px 40px }
+#library-view #cover nav button { min-height:46px;padding:0 16px;border-radius:9px;font-weight:600 }
+#library-view #cover nav button:hover,
+#library-view #cover .s:hover { background:color-mix(in srgb,var(--ink) 13%,transparent) }
+#library-view #home { margin-right:auto;margin-left:-16px }
+#library-view .cm { display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:clamp(40px,8vw,132px);padding:0 40px 56px }
+#library-view .cm h1 { font-weight:700;font-size:clamp(44px,min(6.4vw,12vh),98px);line-height:1.15;letter-spacing:-.03em;white-space:nowrap }
+#library-view #cv { margin:clamp(6px,1.4vh,14px) 0 clamp(26px,5vh,48px);font-size:19px;line-height:1.5 }
+#library-view #cv b { display:block;font-weight:600;font-size:clamp(25px,2.5vw,36px);line-height:1.35;margin-bottom:4px }
+#library-view #cgo { display:flex;gap:10px;flex-wrap:wrap }
+#library-view #cgo button { min-height:58px;padding:0 28px;border-radius:10px;font-weight:600;font-size:18px }
+#library-view #cgo .m { background:var(--btn);color:var(--bi) }
+#library-view #cgo .s { padding:0 18px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px }
+#library-view .cp { perspective:2000px }
+#library-view #tilt,
+#library-view #cb { position:relative;transform-style:preserve-3d }
+#library-view #tilt { transform:rotateY(-16deg) }
+#library-view #tilt .cu { position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none }
+#library-view .cu img { position:relative;display:block;width:100%;height:100%;border-radius:3px 6px 6px 3px }
+#library-view #ci { height:min(74vh,690px,52vw);aspect-ratio:440/569;display:block;position:relative;border-radius:3px 6px 6px 3px }
+@media(max-width:720px),(max-aspect-ratio:9/10) {
+  #library-view #cover nav { padding:8px 16px }
+  #library-view #cover nav button { padding:0 12px }
+  #library-view #home { margin-left:-6px }
+  #library-view .cm { grid-template-columns:1fr;justify-items:center;text-align:center;gap:clamp(20px,3.6vh,36px);padding:0 24px 32px }
+  #library-view .cp { order:-1 }
+  #library-view #ci { height:min(48vh,96vw) }
+  #library-view .cm h1 { font-size:clamp(42px,12.5vw,72px) }
+  #library-view #cv { margin:2px 0 22px;font-size:17px }
+  #library-view #cv b { font-size:24px }
+  #library-view #cgo { flex-direction:column;width:min(100%,340px);margin:auto }
+}
+@media(max-width:1240px) {
+  #library-view #desk-head { padding:8px 16px;gap:10px }
+}
+#library-view.pt #desk-head { flex-wrap:wrap;gap:6px;padding:8px 12px }
+#library-view.pt .brand { flex:1 1 100% }
+#library-view.pt .brand b { font-size:20px }
+#library-view.pt .seg { flex:1 1 100% }
+#library-view.pt .seg button { flex:1;padding:0 6px;font-size:14px }
+#library-view.pt .bk { display:none }
+#library-view.pt #strip { display:flex;gap:10px;overflow-x:auto;padding:12px;background:#6b4020;scrollbar-width:none }
+#library-view.pt #strip button { flex:0 0 72px;border-radius:4px;color:#fff;font-size:12px;line-height:1.3 }
+#library-view.pt #strip img { width:72px;height:93px;object-fit:cover;display:block;border-radius:3px;margin-bottom:5px }
+#library-view.pt #strip [aria-current=true] img { outline:3px solid #ffe04a }
+@media(min-width:560px) {
+  #library-view.pt #desk-head { flex-wrap:nowrap }
+  #library-view.pt .brand { flex:0 0 auto }
+  #library-view.pt .seg { flex:1 1 auto }
+  #library-view.pt .seg button { padding:0 5px;font-size:13.5px }
+  #library-view.pt .brand b { font-size:17px }
+}
+
+/* có chuột: chữ chỉ hiện khi rê vào hoặc đi tới bằng phím Tab. Cảm ứng: giữ chữ */
+@media(hover:hover) {
+  #library-view .bk span { opacity:0;pointer-events:none;transition:opacity .15s }
+  #library-view .bk:hover span,
+#library-view .bk:focus-visible span { opacity:1 }
+  #library-view .bk:hover,
+#library-view .bk:focus-visible { z-index:2 }
+}
+/* nút lún xuống khi bấm */
+#library-view .seg button,
+#library-view #cover button,
+#library-view #strip button,
+#library-view #plain-radio { transition:transform .15s cubic-bezier(.23,1,.32,1),background-color .18s,color .18s }
+#library-view .seg button:active,
+#library-view #cover button:active,
+#library-view #strip button:active,
+#library-view #plain-radio:active { transform:scale(.96) }
+@media(prefers-reduced-motion:reduce) {
+  #library-view #c,
+#library-view .bk span,
+#library-view button { transition:none !important }
+  #library-view button:active { transform:none !important }
+}
+
+/* chờ dựng cảnh: chỉ hiện chữ khi chờ lâu hơn một nhịp */
+#library-view #err { font-size:17px;animation:cho .3s 1s both }
+#library-view.ready #err { display:none }
+#library-view #plain-radio { display:none }
+
+/* máy không có 3D: kệ sách thường */
+#library-view.plain #house,
+#library-view.plain #time,
+#library-view.plain #stage { display:none }
+#library-view.plain #plain-radio { display:block;min-height:44px;padding:0 16px;border-radius:7px;font-weight:500 }
+#library-view.plain #plain-radio:hover { background:var(--giay2) }
+#library-view.plain #strip { flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:26px 22px;align-content:start;padding:32px clamp(16px,5vw,72px);overflow:auto;background:#7a4a26 }
+#library-view.plain #strip button { color:#fff;font-size:15px;line-height:1.4;border-radius:4px }
+#library-view.plain #strip img { width:100%;aspect-ratio:440/569;object-fit:cover;display:block;border-radius:3px;margin-bottom:8px;box-shadow:0 8px 14px #0006 }
+@keyframes cho {from{opacity:0}}
+
+/* điện thoại hẹp: ba nút đầu trang bìa nằm gọn một hàng */
+@media(max-width:480px) {
+  #library-view #cover nav { padding:8px;gap:0 }
+  #library-view #cover nav button { padding:0 9px;font-size:15px;white-space:nowrap }
+  #library-view #home { margin-left:0 }
+}
+
+/* máy có tai thỏ hoặc thanh vuốt: chừa chỗ để nút không bị che */
+#library-view #desk-head { padding-top:calc(10px + var(--tren));padding-left:max(28px,var(--hong));padding-right:max(28px,var(--hong)) }
+#library-view.pt #desk-head { padding:calc(8px + var(--tren)) max(12px,var(--hong)) 8px }
+#library-view.pt #strip { padding-bottom:calc(12px + var(--duoi)) }
+#library-view #cover { padding:var(--tren) var(--hong) var(--duoi) }
+/* điện thoại xoay ngang: sách sát nhau quá, bỏ chữ để khỏi đè nhau (bìa đã ghi rõ lớp mấy) */
+#library-view.chat .bk span { display:none }
+@media(max-height:480px) and (min-aspect-ratio:1/1) {
+  #library-view #cover nav { padding:6px 40px }
+  #library-view .cm { padding-bottom:12px }
+  #library-view #cv { margin:4px 0 14px;font-size:16px }
+  #library-view #cgo button { min-height:48px;font-size:16px;padding:0 22px }
+  #library-view #ci { height:min(70vh,52vw) }
+}

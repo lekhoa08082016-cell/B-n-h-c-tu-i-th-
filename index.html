@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2e2a24" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bàn Học Tuổi Thơ" />
+  <title>Bàn Học Tuổi Thơ — Phòng Đọc Sách Giáo Khoa Tiếng Việt</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+
+  <!-- Phông chữ nằm sẵn trong app, không cần mạng -->
+  <link rel="stylesheet" href="./vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./desk.css" />
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+  <!-- Trình phát YouTube, không hiện ra -->
+  <div id="yt-hidden-wrap" aria-hidden="true">
+    <div id="yt-hidden-player"></div>
+  </div>
+
+  <!-- ======================================================================
+       MÀN 1: GÓC HỌC TẬP 3D + TRANG BÌA (js/desk.js, js/desk-scene.js)
+       ====================================================================== -->
+  <main id="library-view">
+    <header id="desk-head">
+      <div class="brand"><b>Bàn Học Tuổi Thơ</b></div>
+      <div class="seg" id="house" role="group" aria-label="Kiểu nhà"><button type="button" data-v="la">Nhà lá</button><button type="button" data-v="ton">Nhà tôn</button><button type="button" data-v="tuong">Nhà tường</button><button type="button" data-v="go">Nhà gỗ</button></div>
+      <div class="seg" id="time" role="group" aria-label="Buổi trong ngày"><button type="button" data-v="sang">Sáng</button><button type="button" data-v="trua">Trưa</button><button type="button" data-v="toi">Tối</button></div>
+      <button type="button" id="plain-radio">Âm thanh</button>
+    </header>
+    <div id="stage">
+      <canvas id="c" aria-hidden="true"></canvas>
+      <p id="err" role="status">Đang dọn bàn học</p>
+      <div id="pins"></div>
+      <button type="button" class="pin" id="up" aria-label="Xem bìa sách đang chọn"></button>
+    </div>
+    <div id="strip"></div>
+    <section id="cover" aria-label="Bìa sách" hidden>
+      <nav class="cx"><button type="button" id="home">Về góc học tập</button><button type="button" id="pv">Cuốn trước</button><button type="button" id="nx">Cuốn sau</button></nav>
+      <div class="cm">
+        <div class="ct"><h1 class="cx">Tiếng Việt <span id="cg"></span></h1><p id="cv" class="cx"></p><div id="cgo" class="cx"></div></div>
+        <div class="cp"><div id="tilt"><div id="cb"><i class="mat-sau"></i><i class="mat-gay"></i><i class="mat-phai"></i><i class="mat-duoi"></i><img id="ci" alt="" src="./assets/covers/tv2-tap1.jpg"></div></div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       MÀN 2: ĐỌC SÁCH (js/app.js)
+       ====================================================================== -->
+  <section id="reader-view" aria-label="Đọc sách" hidden>
+    <canvas id="table" aria-hidden="true"></canvas>
+    <div id="bar">
+      <button type="button" id="btn-close">Gấp sách</button>
+      <p id="reader-name"><b id="reader-title"></b><span id="reader-week"></span></p>
+      <div id="tools" role="toolbar" aria-label="Công cụ đọc">
+        <label id="page-box"><i style="font-style:normal">Trang</i> <input id="page-input" aria-label="Số trang" inputmode="numeric" autocomplete="off"> <span id="page-total"></span></label>
+        <button type="button" id="btn-toc" aria-expanded="false">Mục lục</button>
+        <button type="button" id="btn-audio" aria-expanded="false">Âm thanh</button>
+        <button type="button" id="btn-full">Toàn màn hình</button>
+      </div>
+    </div>
+    <div id="floor">
+      <div id="kinh"><div id="book"><div id="flipbook"></div></div></div>
+      <button type="button" class="turn" id="prev" aria-label="Trang trước"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button type="button" class="turn" id="next" aria-label="Trang sau"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <div id="veil" role="status">
+      <img alt="">
+      <div><h2></h2><p></p><div class="track"><i></i></div>
+        <div class="acts"><button type="button" id="retry">Thử lại</button><button type="button" id="go-home">Về góc học tập</button></div></div>
+    </div>
+  </section>
+
+  <div id="shade" hidden></div>
+
+  <aside id="toc-panel" class="panel" role="dialog" aria-modal="true" aria-label="Mục lục" hidden>
+    <header><h2>Mục lục</h2><button type="button" data-close>Đóng</button></header>
+    <div class="scroll" id="toc-list"></div>
+  </aside>
+
+  <aside id="audio-panel" class="panel" role="dialog" aria-modal="true" aria-label="Âm thanh" hidden>
+    <header><h2>Âm thanh</h2><button type="button" data-close>Đóng</button></header>
+    <div class="scroll">
+      <section>
+        <div id="tape"><svg viewBox="0 0 320 196" aria-hidden="true"><rect x="2" y="2" width="316" height="192" rx="12" fill="#3b3a3c"/><rect x="20" y="16" width="280" height="122" rx="6" fill="#f6ecd2"/><path d="M20 98h280v16H20z" fill="#d9583b"/><path d="M20 114h280v9H20z" fill="#e9ab3c"/><rect x="78" y="72" width="164" height="50" rx="25" fill="#2a292b"/><rect x="130" y="82" width="60" height="30" rx="3" fill="#7d6a58"/><g class="reel" style="transform-origin:104px 97px"><circle cx="104" cy="97" r="18" fill="#f3efe6"/><path d="M104 83v28M92 90l24 14M92 104l24-14" stroke="#2a292b" stroke-width="4"/></g><g class="reel" style="transform-origin:216px 97px"><circle cx="216" cy="97" r="18" fill="#f3efe6"/><path d="M216 83v28M204 90l24 14M204 104l24-14" stroke="#2a292b" stroke-width="4"/></g><path d="m62 194 12-40h172l12 40z" fill="#4d4b4e"/></svg><p id="track"></p></div>
+        <p id="music-note" role="status"></p>
+        <div class="keys"><button type="button" id="track-prev">Bài trước</button><button type="button" id="play">Phát</button><button type="button" id="track-next">Bài sau</button></div>
+        <label class="line">Âm lượng nhạc<input type="range" id="music-volume" min="0" max="100"><span class="so" aria-hidden="true"></span></label>
+        <p id="ios-note" hidden>iPhone và iPad không cho web chỉnh tiếng nhạc. Dùng nút âm lượng bên hông máy.</p>
+        <label class="line"><input type="checkbox" id="repeat">Lặp lại một bài</label>
+      </section>
+      <section>
+        <h3>Danh sách nhạc</h3>
+        <div id="track-list"></div>
+        <form id="yt-form"><label for="yt-url">Thêm bài từ YouTube</label><div><input id="yt-url" type="text" placeholder="Dán đường dẫn" autocomplete="off"><button>Thêm</button></div><p id="yt-note" role="alert"></p></form>
+        <button type="button" id="pick-music">Chọn file nhạc trong máy</button>
+        <input type="file" id="music-files" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple hidden>
+      </section>
+      <section>
+        <h3>Tiếng trong phòng</h3>
+        <div id="room" role="radiogroup" aria-label="Tiếng trong phòng"></div>
+        <label class="line">Âm lượng tiếng phòng<input type="range" id="room-volume" min="0" max="100"><span class="so" aria-hidden="true"></span></label>
+      </section>
+      <section>
+        <h3>Tiếng lật giấy</h3>
+        <label class="line"><input type="checkbox" id="flip-on">Bật tiếng lật giấy</label>
+        <label class="line">Âm lượng lật giấy<input type="range" id="flip-volume" min="0" max="100"><span class="so" aria-hidden="true"></span></label>
+      </section>
+    </div>
+  </aside>
+
+  <p id="toast" role="status"></p>
+
+  <!-- Vendored Offline Libraries (PDF.js + StPageFlip) -->
+  <script src="./vendor/pdf.min.js"></script>
+  <script src="./vendor/page-flip.browser.js"></script>
+  <script src="./vendor/gsap.min.js"></script>
+
+  <!-- Application Modules -->
+  <script src="./js/storage.js"></script>
+  <script src="./js/library-catalog.js"></script>
+  <script src="./js/music-player.js"></script>
+  <script src="./js/audio-engine.js"></script>
+  <script src="./js/pdf-manager.js"></script>
+  <script src="./js/book-motion.js"></script>
+  <script src="./js/app.js"></script>
+  <script type="module" src="./js/desk.js"></script>
+
+  <!-- Progressive Web App (PWA) Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
