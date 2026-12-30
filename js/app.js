@@ -725,35 +725,23 @@
 
   function syncWeatherUi() {
     if (!currentWeather || !BanHoc.VietnamWeather) return;
-    const VW = BanHoc.VietnamWeather;
-    const reg = VW.CLIMATE_REGIONS[currentWeather.regionId];
     $('#wx-input').value = currentWeather.province;
     $('#wx-err').textContent = '';
     $('#wx-suggest').hidden = true;
-    $('#wx-prov').textContent = `${currentWeather.province} · Tháng ${currentWeather.month}`;
-    $('#wx-region').textContent = currentWeather.regionName;
-    $('#wx-temp').textContent = currentWeather.tempRange;
-    $('#wx-ico').innerHTML = wxIcon(currentWeather.weather.icon);
-    $('#wx-name').textContent = currentWeather.weather.name;
-    $('#wx-note').textContent = currentWeather.monthNote;
-    $('#wx-reg-desc').textContent = currentWeather.regionSummary;
-    $('#wx-reset-month').hidden = !currentWeather.isOverride;
-
-    $('#wx-quick').innerHTML = VW.QUICK_PROVINCES.map(
-      (n) => `<button type="button" data-qprov="${esc(n)}"${n === currentWeather.province ? ' aria-current="true"' : ''}>${esc(shortProvince(n))}</button>`
-    ).join('');
+    const meta = $('#wx-meta');
+    if (meta) meta.innerHTML = `Khu vực: <b>${esc(currentWeather.regionName)}</b>`;
+    const typesTitle = $('#wx-types-title');
+    if (typesTitle) typesTitle.textContent = `Thời tiết đặc trưng — ${currentWeather.regionName}`;
 
     $('#wx-months').innerHTML = Array.from({ length: 12 }, (_, idx) => {
       const m = idx + 1;
-      const wid = reg && reg.months[m] ? reg.months[m][0] : 'nang_dep';
-      const wShort = (VW.WEATHER_TYPES[wid] && VW.WEATHER_TYPES[wid].short) || '';
-      return `<button type="button" role="radio" aria-checked="${m === currentWeather.month}" data-month="${m}"><span>Thg ${m}</span><small>${esc(wShort)}</small></button>`;
+      return `<button type="button" role="radio" aria-checked="${m === currentWeather.month}" data-month="${m}">Tháng ${m}</button>`;
     }).join('');
 
     $('#wx-types').innerHTML = currentWeather.regionWeathers
       .map((w) => {
         const active = w.id === currentWeather.weather.id;
-        return `<button type="button" data-wtype="${esc(w.id)}" aria-pressed="${active}">${wxIcon(w.icon)}<span>${esc(w.short)}</span></button>`;
+        return `<button type="button" data-wtype="${esc(w.id)}" aria-pressed="${active}">${esc(w.short)}</button>`;
       })
       .join('');
 
@@ -838,13 +826,6 @@
         applyWeather({ province: b.dataset.sprov, override: null });
       };
     }
-    if ($('#wx-quick')) {
-      $('#wx-quick').onclick = (e) => {
-        const b = e.target.closest('[data-qprov]');
-        if (!b) return;
-        applyWeather({ province: b.dataset.qprov, override: null });
-      };
-    }
     if ($('#wx-months')) {
       $('#wx-months').onclick = (e) => {
         const b = e.target.closest('[data-month]');
@@ -859,9 +840,6 @@
         const wid = b.dataset.wtype;
         applyWeather({ override: wid === currentWeather.naturalWeatherId ? null : wid });
       };
-    }
-    if ($('#wx-reset-month')) {
-      $('#wx-reset-month').onclick = () => applyWeather({ override: null });
     }
     if ($('#wx-sound')) {
       $('#wx-sound').onchange = (e) => {
