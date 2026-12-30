@@ -603,7 +603,9 @@
     else if (name === 'audio') { music.prewarm(); syncMusic(); syncRoom(); }
     else if (name === 'weather') syncWeatherUi();
     panel.el.hidden = $('#shade').hidden = false;
+    panel.el.inert = false;
     panel.btn.setAttribute('aria-expanded', 'true');
+    if (name === 'audio') syncYtFrame();
     if (book) showBar();
     if (!calm) {
       gsap.killTweensOf(panel.el);
@@ -619,7 +621,7 @@
     panel = null;
     $('#shade').hidden = true;
     p.btn.setAttribute('aria-expanded', 'false');
-    const end = () => { p.el.hidden = true; if (gsap) gsap.set(p.el, { clearProps: 'transform' }); };
+    const end = () => { p.el.hidden = true; p.el.inert = true; if (gsap) gsap.set(p.el, { clearProps: 'transform' }); if (p === PANELS.audio) syncYtFrame(); };
     if (!calm) gsap.killTweensOf(p.el);
     if (now === true || calm) end();
     else gsap.to(p.el, { ...away(p), duration: 0.2, ease: 'power2.out', onComplete: end });
@@ -906,7 +908,8 @@
         : 'Hiện khung YouTube';
     }
     if (pill) {
-      const showPill = adOrTap && !ytVisible;
+      const audioOpen = panel === PANELS.audio;
+      const showPill = adOrTap && !audioOpen;
       pill.hidden = !showPill;
       if (showPill) {
         pill.textContent = music.adPlaying
@@ -999,8 +1002,7 @@
     $('#track-prev').onclick = () => music.prevTrack(true);
     $('#track-next').onclick = () => music.nextTrack(true);
     if ($('#yt-toggle')) $('#yt-toggle').onclick = () => setYtVisible(!ytVisible, Boolean(music && music.adPlaying));
-    if ($('#yt-hide')) $('#yt-hide').onclick = () => setYtVisible(false, false);
-    if ($('#yt-ad-pill')) $('#yt-ad-pill').onclick = () => setYtVisible(true, true);
+    if ($('#yt-ad-pill')) $('#yt-ad-pill').onclick = () => { openPanel('audio'); setYtVisible(true, true); };
     $('#music-volume').oninput = (e) => music.setVolume(Number(e.target.value));
     $('#repeat').onchange = () => music.toggleRepeatMode();
     $('#track-list').onclick = (e) => {

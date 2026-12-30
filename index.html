@@ -20,14 +20,6 @@
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
-  <!-- Trình phát YouTube: mặc định ẩn, chỉ hiện khi người dùng bấm mở -->
-  <div id="yt-hidden-wrap" aria-hidden="true">
-    <div id="yt-head">
-      <span>Khung YouTube</span>
-      <button type="button" id="yt-hide">Ẩn</button>
-    </div>
-    <div id="yt-box"><div id="yt-hidden-player"></div></div>
-  </div>
   <button type="button" id="yt-ad-pill" hidden>Đang có quảng cáo, bấm để mở</button>
 
   <!-- ======================================================================
@@ -91,7 +83,7 @@
     <div class="scroll" id="toc-list"></div>
   </aside>
 
-  <aside id="audio-panel" class="panel" role="dialog" aria-modal="true" aria-label="Âm thanh" hidden>
+  <aside id="audio-panel" class="panel" role="dialog" aria-modal="true" aria-label="Âm thanh" hidden inert>
     <header><h2>Âm thanh</h2><button type="button" data-close>Đóng</button></header>
     <div class="scroll">
       <section>
@@ -99,6 +91,9 @@
         <p id="music-note" role="status"></p>
         <div class="keys"><button type="button" id="track-prev">Bài trước</button><button type="button" id="play">Phát</button><button type="button" id="track-next">Bài sau</button></div>
         <button type="button" id="yt-toggle" hidden>Hiện khung YouTube</button>
+        <div id="yt-hidden-wrap" aria-hidden="true">
+          <div id="yt-box"><div id="yt-hidden-player"></div></div>
+        </div>
         <label class="line">Âm lượng nhạc<input type="range" id="music-volume" min="0" max="100"><span class="so" aria-hidden="true"></span></label>
         <p id="ios-note" hidden>iPhone và iPad không cho web chỉnh tiếng nhạc. Dùng nút âm lượng bên hông máy.</p>
         <label class="line"><input type="checkbox" id="repeat">Lặp lại một bài</label>

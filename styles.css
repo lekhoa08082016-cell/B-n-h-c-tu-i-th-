@@ -19,12 +19,12 @@ body { font-family: "Be Vietnam Pro", system-ui, sans-serif; color: var(--muc); 
 button, input { font: inherit; color: inherit; }
 [hidden], .hidden { display: none !important; }
 
-#yt-hidden-wrap { position: fixed; left: 20px; bottom: 20px; width: 320px; border-radius: 10px; overflow: hidden; background: var(--giay); box-shadow: 0 12px 32px #1d0e0666; border: 1.5px solid #a98c60; opacity: .001; pointer-events: none; z-index: -1; transition: opacity .2s ease; }
-#yt-hidden-wrap.open { opacity: 1; pointer-events: auto; z-index: 55; }
-#yt-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 6px 0 14px; background: var(--giay); border-bottom: 1px solid var(--ke); font-size: 14px; font-weight: 600; color: var(--nau); }
-#yt-hide { min-height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: none; color: var(--nau); font-size: 14px; font-weight: 600; cursor: pointer; }
-#yt-hide:hover { background: var(--giay2); }
-#yt-box { width: 320px; height: 180px; background: #1a1410; }
+/* Giữ bảng Âm thanh trong cây hiển thị khi đóng để khung YouTube bên trong vẫn phát nhạc liên tục */
+#audio-panel[hidden] { display: flex !important; opacity: .001; pointer-events: none; z-index: -1; transform: translateX(110%); box-shadow: none; }
+#yt-hidden-wrap { position: relative; width: 100%; height: 0; overflow: hidden; margin: 0; border-radius: 8px; opacity: .001; pointer-events: none; transition: opacity .2s ease; }
+#yt-hidden-wrap.open { height: auto; aspect-ratio: 16 / 9; margin: 2px 0 14px; opacity: 1; pointer-events: auto; }
+#yt-box { width: 100%; min-width: 280px; height: 180px; background: #1a1410; }
+#yt-hidden-wrap.open #yt-box { height: 100%; }
 #yt-box iframe { display: block; width: 100%; height: 100%; border: 0; }
 #yt-ad-pill { position: fixed; right: 18px; bottom: calc(18px + var(--duoi)); z-index: 50; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #a98c60; background: var(--giay); color: var(--nau); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px #1d0e0644; cursor: pointer; }
 #yt-ad-pill:hover { background: var(--giay2); }
@@ -261,8 +261,7 @@ button, input { font: inherit; color: inherit; }
   .week { margin: 0 6px 0 20px; grid-template-columns: 76px 1fr; }
   #audio-panel section, #weather-panel .wx-sec { padding: 16px 18px; }
   #wx-months { grid-template-columns: repeat(3, 1fr); }
-  #yt-hidden-wrap { left: 50%; bottom: auto; top: calc(10px + var(--tren)); transform: translateX(-50%); width: min(320px, calc(100vw - 24px)); }
-  #yt-box { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  #audio-panel[hidden] { transform: translateY(110%); }
   #yt-ad-pill { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(14px + var(--duoi)); max-width: calc(100vw - 24px); white-space: nowrap; }
 }
 /* cảm ứng: cú chạm và vuốt ở mép đi thẳng xuống trang sách */
