@@ -435,7 +435,7 @@
         if (this.state !== 'idle' && this.state !== 'paused') {
           this.state = 'loading';
           this.statusMessage = this.adPlaying
-            ? 'YouTube đang chạy quảng cáo trước bài nhạc — bạn có thể bấm Bỏ qua trên khung video'
+            ? 'YouTube đang phát quảng cáo ngắn, nhạc sẽ tự phát ngay sau đó...'
             : 'Đang tải nhạc từ YouTube...';
           this._emit();
         }
@@ -485,7 +485,7 @@
 
       if (this.consecutiveErrors >= list.length) {
         this.state = 'error';
-        this.statusMessage = 'Không phát được nhạc YouTube lúc này. Bạn có thể bấm khung YouTube hoặc chọn file MP3 trong máy.';
+        this.statusMessage = 'Không phát được nhạc YouTube lúc này. Bạn có thể chọn file MP3 trong máy.';
         this._notify('Các bài YouTube hiện không phát được — thử chọn file MP3 từ máy nhé.');
         this._emit();
         return;
@@ -547,25 +547,25 @@
             if (!this.adPlaying) {
               this.adPlaying = true;
               this.needsTap = false;
-              this.statusMessage = 'YouTube đang phát quảng cáo trước bài nhạc — chờ vài giây hoặc bấm Bỏ qua trên khung video';
+              this.statusMessage = 'YouTube đang phát quảng cáo ngắn, nhạc sẽ tự phát ngay sau đó...';
               this._emit();
             }
             return;
           }
 
-          // Nếu trình phát đã sẵn sàng nhưng đứng yên ở 0s sau 3.5 giây => trình duyệt đang chặn tự phát (iPhone/Android/Chrome mới)
+          // Nếu trình phát đã sẵn sàng nhưng đứng yên ở 0s sau 3.5 giây => trình duyệt đang chặn tự phát
           if (this.ytReady && !this.adPlaying && !this.needsTap && now - this._loadStartAt >= 3500 && ct < 0.05 && (ytState === -1 || ytState === 5 || ytState === 2)) {
             this.needsTap = true;
-            this.statusMessage = 'Trình duyệt trên máy này cần bạn chạm nút Phát trực tiếp trong khung YouTube bên dưới';
+            this.statusMessage = 'Trình duyệt tạm chặn tự phát — bấm nút Phát thêm lần nữa để bắt đầu.';
             this._emit();
             return;
           }
 
-          // Không có bất kỳ tiến triển nào quá 28 giây (khi không phải chờ người dùng chạm hoặc đang chạy quảng cáo)
+          // Không có bất kỳ tiến triển nào quá 28 giây
           if (!this.needsTap && !this.adPlaying && now - this._lastProgressAt >= 28000) {
             this._pauseYoutube();
             this.state = 'error';
-            this.statusMessage = 'Không kết nối được YouTube (mạng chậm hoặc bị chặn). Hãy bấm Phát để thử lại hoặc mở khung YouTube.';
+            this.statusMessage = 'Không kết nối được YouTube (mạng chậm hoặc bị chặn). Hãy bấm Phát để thử lại.';
             this._emit();
           }
         }, 900);
