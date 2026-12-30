@@ -96,10 +96,24 @@ function flight() {
 const circle = (r, f) => ({ clipPath: `circle(${r}px at ${f.x}px ${f.y}px)` });
 const setBehind = (off) => behind.forEach((e) => { e.inert = off; });
 
+let warmTimer = 0;
+function warmBook(i) {
+  clearTimeout(warmTimer);
+  const item = BOOKS[i];
+  if (!item || !item.book) return;
+  warmTimer = setTimeout(() => {
+    if (opened && !view.classList.contains('hidden') && window.BanHoc.PdfManager && window.BanHoc.PdfManager.preloadBook) {
+      window.BanHoc.PdfManager.preloadBook(item.book);
+    }
+  }, 220);
+}
+
 function openCover() {
   if (opened) return;
   opened = true;
-  fillCover(scene.current());
+  const idx = scene.current();
+  fillCover(idx);
+  warmBook(idx);
   cover.hidden = false;
   setBehind(true);
   if (calm) cover.style.clipPath = 'none';
@@ -117,6 +131,7 @@ function openCover() {
 
 function closeCover() {
   if (!opened) return;
+  clearTimeout(warmTimer);
   Motion.settle();
   opened = false;
   setBehind(false);
@@ -146,6 +161,7 @@ function step(d) {
   }
   scene.show(n);
   fillCover(n);
+  warmBook(n);
   if (!calm) {
     gsap.killTweensOf('#cb');
     gsap.fromTo('#cb', { x: d * innerWidth * 0.16, y: 0, z: -260, scale: 1, rotationY: d * -58, opacity: 0 }, { x: 0, z: 0, rotationY: 0, duration: 0.5, ease: 'power3.out' });
@@ -189,7 +205,10 @@ $('#nx').onclick = () => step(1);
 $('#cgo').onclick = (e) => {
   const b = e.target.closest('[data-open]');
   const look = BOOKS[scene.current()];
-  if (b) App().openBook(look.book, { toc: b.dataset.open === 'toc', look });
+  if (b) {
+    clearTimeout(warmTimer);
+    App().openBook(look.book, { toc: b.dataset.open === 'toc', look });
+  }
 };
 addEventListener('keydown', (e) => {
   if (!opened || e.defaultPrevented || view.classList.contains('hidden') || App().isPanelOpen()) return;

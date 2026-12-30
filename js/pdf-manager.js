@@ -27,12 +27,12 @@
     const whole = { x: 0, y: 0, w: 1, h: 1 };
     const w = canvas.width;
     const h = canvas.height;
-    if (w < 120 || h < 160) return whole;
+    if (w < 100 || h < 140) return whole;
 
     const data = ctx.getImageData(0, 0, w, h).data;
-    const step = 2;
-    const guardX = Math.max(4, Math.round(w * 0.008));
-    const guardY = Math.max(4, Math.round(h * 0.008));
+    const step = w > 360 ? 2 : 1;
+    const guardX = Math.max(2, Math.round(w * 0.008));
+    const guardY = Math.max(2, Math.round(h * 0.008));
 
     let minX = w;
     let maxX = 0;
@@ -55,7 +55,7 @@
     }
 
     // Blank / flyleaf page -> keep intact
-    if (inkHits < 35 || maxX <= minX || maxY <= minY) {
+    if (inkHits < 20 || maxX <= minX || maxY <= minY) {
       return whole;
     }
 
@@ -172,6 +172,8 @@
   // Chỉ giữ một cuốn trong bộ nhớ: mỗi file hơn 20 MB, giữ cả chín cuốn thì điện thoại không chịu nổi
   let openTask = null;
   let openBook = null;
+  let openPromise = null;
+  let progressCb = null;
   let giveUp = null; // bỏ ngay lần mở đang chờ, pdf.js không tự báo khi bị hủy giữa chừng
 
   function release() {
@@ -179,7 +181,7 @@
     giveUp = null;
     if (openTask) openTask.destroy().catch(() => {});
     if (openBook) openBook.pdfDoc = null;
-    openTask = openBook = null;
+    openTask = openBook = openPromise = progressCb = null;
   }
 
   const STALL_MS = 15000; // chừng này mà không nhận thêm byte nào thì nghi là mất kết nối
@@ -203,42 +205,76 @@
     return () => clearInterval(t);
   }
 
-  /** Mở file PDF, tải dần từng phần. Mở lại cuốn đang giữ thì dùng luôn. */
+  /** Mở file PDF theo cơ chế tải từng phần (HTTP 206 Range), không tải cả file 20+ MB ngay từ đầu. */
   async function loadPdfFromUrl(book, onProgress) {
     await ensurePdfWorkerReady();
     if (book.pdfDoc && openBook === book) return book;
+    if (openBook === book && openPromise) {
+      if (onProgress) progressCb = onProgress;
+      return openPromise;
+    }
     release();
 
-    const task = global.pdfjsLib.getDocument({ url: book.pdfUrl, rangeChunkSize: 65536 });
+    const isHttp =
+      global.location.protocol === 'http:' || global.location.protocol === 'https:';
+    const task = global.pdfjsLib.getDocument({
+      url: book.pdfUrl,
+      rangeChunkSize: 262144,
+      disableAutoFetch: isHttp,
+      disableStream: isHttp,
+    });
     openTask = task;
     openBook = book;
+    progressCb = onProgress || null;
     let opened = false;
     book.lastBytes = Date.now();
     task.onProgress = (prog) => {
       book.lastBytes = Date.now();
-      if (!opened && onProgress && prog && prog.total > 0) onProgress(Math.min(99, Math.round((prog.loaded / prog.total) * 100)));
+      if (!opened && progressCb && prog && prog.total > 0) {
+        progressCb(Math.min(99, Math.round((prog.loaded / prog.total) * 100)));
+      }
     };
 
-    let unwatch = null;
-    const stalled = new Promise((_ok, fail) => {
-      giveUp = fail;
-      unwatch = watchStall(book, Date.now(), () => fail(Object.assign(new Error('network stall'), { name: 'StallError' })));
-    });
-    let doc;
-    try {
-      doc = await Promise.race([task.promise, stalled]);
-    } catch (err) {
-      if (openTask === task) release();
-      throw err;
-    } finally {
-      unwatch();
-    }
-    if (openTask === task) giveUp = null;
-    opened = true;
-    if (openTask !== task) throw Object.assign(new Error('superseded'), { name: 'AbortException' });
-    book.pdfDoc = doc;
-    book.pageCount = doc.numPages;
-    return book;
+    const run = (async () => {
+      let unwatch = null;
+      const stalled = new Promise((_ok, fail) => {
+        giveUp = fail;
+        unwatch = watchStall(book, Date.now(), () => fail(Object.assign(new Error('network stall'), { name: 'StallError' })));
+      });
+      let doc;
+      try {
+        doc = await Promise.race([task.promise, stalled]);
+      } catch (err) {
+        if (openTask === task) release();
+        throw err;
+      } finally {
+        if (unwatch) unwatch();
+      }
+      if (openTask === task) {
+        giveUp = null;
+        openPromise = null;
+        progressCb = null;
+      }
+      opened = true;
+      if (openTask !== task) throw Object.assign(new Error('superseded'), { name: 'AbortException' });
+      book.pdfDoc = doc;
+      book.pageCount = doc.numPages;
+      return book;
+    })();
+
+    openPromise = run;
+    return run;
+  }
+
+  /** Tải trước chỉ mục (vài trăm KB) khi người dùng đang xem bìa, bấm "Mở sách" là vào đọc ngay. */
+  function preloadBook(book) {
+    if (!book || !book.pdfUrl) return;
+    if (book.pdfDoc && openBook === book) return;
+    if (openBook === book && openPromise) return;
+    const isHttp =
+      global.location.protocol === 'http:' || global.location.protocol === 'https:';
+    if (!isHttp) return;
+    loadPdfFromUrl(book).catch(() => {});
   }
 
   const isNetworkError = (err) =>
@@ -307,6 +343,9 @@
       this.lastTargetH = Math.max(320, Math.round(pageHeight || 760));
 
       const total = this.book.pageCount;
+      const isRemote = !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(
+        global.location.hostname || ''
+      );
       const priority = [];
       const addIfValid = (idx) => {
         if (idx >= 0 && idx < total && !priority.includes(idx)) {
@@ -316,28 +355,33 @@
 
       if (isLandscape) {
         if (currentPageIndex === 0) {
-          // Cover + next 8 pages pre-rendered right from the start!
-          for (let i = 0; i <= 8; i++) addIfValid(i);
+          // Bìa + các trang đầu sẵn sàng cho cú lật đầu tiên (nhẹ hơn trên mạng từ xa để không nghẽn băng thông)
+          const coverAhead = isRemote ? 4 : 8;
+          for (let i = 0; i <= coverAhead; i++) addIfValid(i);
         } else {
           const leftIdx = currentPageIndex % 2 === 1 ? currentPageIndex : currentPageIndex - 1;
           const rightIdx = leftIdx + 1;
+          const ahead = isRemote ? 4 : 8;
+          const behind = isRemote ? 2 : 4;
           // 1) Visible spread FIRST
           addIfValid(leftIdx);
           addIfValid(rightIdx);
-          // 2) Next 4 upcoming spreads (+8 pages) pre-rendered silently ahead of flips
-          for (let step = 1; step <= 8; step++) {
+          // 2) Upcoming spreads pre-rendered silently ahead of flips
+          for (let step = 1; step <= ahead; step++) {
             addIfValid(rightIdx + step);
           }
-          // 3) Previous 2 spreads (-4 pages) ready for instant flip-back
-          for (let step = 1; step <= 4; step++) {
+          // 3) Previous spreads ready for instant flip-back
+          for (let step = 1; step <= behind; step++) {
             addIfValid(leftIdx - step);
           }
         }
       } else {
-        // Portrait single-page mode: current + next 6 + prev 3
+        // Portrait single-page mode
+        const ahead = isRemote ? 3 : 6;
+        const behind = isRemote ? 1 : 3;
         addIfValid(currentPageIndex);
-        for (let step = 1; step <= 6; step++) addIfValid(currentPageIndex + step);
-        for (let step = 1; step <= 3; step++) addIfValid(currentPageIndex - step);
+        for (let step = 1; step <= ahead; step++) addIfValid(currentPageIndex + step);
+        for (let step = 1; step <= behind; step++) addIfValid(currentPageIndex - step);
       }
 
       this.keepSet = new Set(priority);
@@ -503,12 +547,12 @@
         };
         const baseVp = pdfPage.getViewport({ scale: 1 });
 
-        // lần đầu gặp trang thì vẽ thử cỡ nhỏ để biết viền trắng tới đâu; bìa thì giữ nguyên
+        // lần đầu gặp trang thì vẽ thử cỡ nhỏ (280px) để biết viền trắng tới đâu; bìa thì giữ nguyên
         let frame = this.frames.get(pageIndex);
         if (!frame) {
           frame = { x: 0, y: 0, w: 1, h: 1 };
           if (pageIndex > 0) {
-            const probe = drawPage(pdfPage, 792 / baseVp.height, frame);
+            const probe = drawPage(pdfPage, 280 / baseVp.height, frame);
             renderRecord.task = probe.task;
             await probe.task.promise;
             if (stopped()) return;
@@ -612,6 +656,7 @@
   BanHoc.PdfManager = {
     ensurePdfWorkerReady,
     loadPdfFromUrl,
+    preloadBook,
     PdfRenderSession,
   };
 })(window);

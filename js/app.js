@@ -353,6 +353,7 @@
     });
     mount(Math.min(Store.getLastPage(book.id), book.pageCount - 1));
     audio.playCoverFlip(false);
+    if (visible().every((p) => sheets[p] && sheets[p].classList.contains('ready'))) lift();
     setTimeout(lift, 2500);
   }
 
