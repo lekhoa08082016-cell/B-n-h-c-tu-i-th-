@@ -169,7 +169,13 @@
   <script>
     if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+        var hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .then(function (reg) { reg.update().catch(function () {}); })
+          .catch(function () {});
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (hadController) window.location.reload();
+        });
       });
     }
   </script>

@@ -7,7 +7,7 @@
  *   (such as YouTube IFrame Player API) so PDF streaming and background music are never impacted.
  */
 
-const CACHE_NAME = 'ban-hoc-tuoi-tho-shell-v26';
+const CACHE_NAME = 'ban-hoc-tuoi-tho-shell-v27';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -83,7 +83,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL_ASSETS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' }))
+              .then((res) => (res && res.ok ? cache.put(url, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
       .catch(() => {})
       .then(() => self.skipWaiting())
   );
@@ -152,11 +160,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell (HTML / CSS / JS / manifest): Network-first with instant offline cache fallback
+  // App shell (HTML / CSS / JS / manifest): Network-first (bypassing 10m HTTP cache) with offline fallback
   // Mạng treo quá 4 giây thì dùng bản đã lưu, để app vẫn mở được
   const saved = () => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
   const slow = new Promise((resolve) => setTimeout(() => saved().then((r) => r && resolve(r)), 4000));
-  const live = fetch(req)
+  const live = fetch(req, { cache: 'no-cache' })
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const copy = networkRes.clone();
