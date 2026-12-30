@@ -19,8 +19,17 @@ body { font-family: "Be Vietnam Pro", system-ui, sans-serif; color: var(--muc); 
 button, input { font: inherit; color: inherit; }
 [hidden], .hidden { display: none !important; }
 
-#yt-hidden-wrap { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; overflow: hidden; opacity: .001; pointer-events: none; z-index: -1; }
-#yt-hidden-wrap iframe { display: block; width: 100%; height: 100%; border: 0; }
+#yt-hidden-wrap { position: fixed; left: 20px; bottom: 20px; width: 320px; border-radius: 10px; overflow: hidden; background: var(--giay); box-shadow: 0 12px 32px #1d0e0666; border: 1.5px solid #a98c60; opacity: .001; pointer-events: none; z-index: -1; transition: opacity .2s ease; }
+#yt-hidden-wrap.open { opacity: 1; pointer-events: auto; z-index: 55; }
+#yt-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 6px 0 14px; background: var(--giay); border-bottom: 1px solid var(--ke); font-size: 14px; font-weight: 600; color: var(--nau); }
+#yt-hide { min-height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: none; color: var(--nau); font-size: 14px; font-weight: 600; cursor: pointer; }
+#yt-hide:hover { background: var(--giay2); }
+#yt-box { width: 320px; height: 180px; background: #1a1410; }
+#yt-box iframe { display: block; width: 100%; height: 100%; border: 0; }
+#yt-ad-pill { position: fixed; right: 18px; bottom: calc(18px + var(--duoi)); z-index: 50; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #a98c60; background: var(--giay); color: var(--nau); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px #1d0e0644; cursor: pointer; }
+#yt-ad-pill:hover { background: var(--giay2); }
+.panel #yt-toggle { display: block; width: 100%; margin: -4px 0 10px; min-height: 40px; color: var(--nau); font-size: 14.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 5px; }
+.panel #yt-toggle.ad { color: var(--do); font-weight: 600; }
 
 #toast { position: fixed; z-index: 60; left: 50%; bottom: 26px; transform: translate(-50%, 12px); max-width: calc(100% - 24px); padding: 12px 20px; border-radius: 8px; background: var(--giay); font-size: 15px; line-height: 1.45; box-shadow: 0 6px 18px #0006; opacity: 0; visibility: hidden; transition: opacity .2s, transform .2s, visibility 0s .2s; }
 #toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s, transform .2s; }
@@ -252,6 +261,9 @@ button, input { font: inherit; color: inherit; }
   .week { margin: 0 6px 0 20px; grid-template-columns: 76px 1fr; }
   #audio-panel section, #weather-panel .wx-sec { padding: 16px 18px; }
   #wx-months { grid-template-columns: repeat(3, 1fr); }
+  #yt-hidden-wrap { left: 50%; bottom: auto; top: calc(10px + var(--tren)); transform: translateX(-50%); width: min(320px, calc(100vw - 24px)); }
+  #yt-box { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  #yt-ad-pill { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(14px + var(--duoi)); max-width: calc(100vw - 24px); white-space: nowrap; }
 }
 /* cảm ứng: cú chạm và vuốt ở mép đi thẳng xuống trang sách */
 @media (hover: none) { .turn { pointer-events: none; } }

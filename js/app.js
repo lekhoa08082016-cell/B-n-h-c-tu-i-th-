@@ -870,8 +870,62 @@
     return { state: music.state, title: t ? t.title : '' };
   }
 
+  let ytVisible = false;
+  let ytOpenedForAd = false;
+
+  function syncYtFrame() {
+    const wrap = $('#yt-hidden-wrap');
+    const toggle = $('#yt-toggle');
+    const pill = $('#yt-ad-pill');
+    const t = music && music.getCurrentTrack();
+    const isYt = Boolean(t && t.source === 'youtube');
+    const adOrTap = Boolean(isYt && music && (music.adPlaying || music.needsTap));
+
+    // Nếu không phải bài YouTube thì tự ẩn khung video
+    if (!isYt && ytVisible) {
+      ytVisible = false;
+      ytOpenedForAd = false;
+    }
+    // Nếu người dùng mở khung chỉ để bỏ qua quảng cáo và nhạc thật đã vào phát thì tự ẩn gọn lại
+    if (ytVisible && ytOpenedForAd && music && music.state === 'playing' && !music.adPlaying) {
+      ytVisible = false;
+      ytOpenedForAd = false;
+    }
+
+    if (wrap) {
+      wrap.classList.toggle('open', ytVisible);
+      wrap.setAttribute('aria-hidden', ytVisible ? 'false' : 'true');
+    }
+    if (toggle) {
+      toggle.hidden = !isYt;
+      toggle.classList.toggle('ad', adOrTap && !ytVisible);
+      toggle.textContent = ytVisible
+        ? 'Ẩn khung YouTube'
+        : music && music.adPlaying
+        ? 'Hiện khung YouTube để bỏ qua quảng cáo'
+        : 'Hiện khung YouTube';
+    }
+    if (pill) {
+      const showPill = adOrTap && !ytVisible;
+      pill.hidden = !showPill;
+      if (showPill) {
+        pill.textContent = music.adPlaying
+          ? 'Đang có quảng cáo, bấm để mở YouTube'
+          : 'Bấm để mở YouTube phát nhạc';
+      }
+    }
+  }
+
+  function setYtVisible(open, forAd = false) {
+    ytVisible = Boolean(open);
+    ytOpenedForAd = ytVisible ? Boolean(forAd) : false;
+    if (ytVisible && music) music.prewarm();
+    syncYtFrame();
+  }
+
   function syncMusic() {
     if (BanHoc.Desk) BanHoc.Desk.onMusic(musicInfo());
+    syncYtFrame();
     if (PANELS.audio.el.hidden && panel !== PANELS.audio) return;
     const t = music.getCurrentTrack(), s = music.state, on = s === 'playing', local = t.source === 'local';
     $('#tape').classList.toggle('spin', on);
@@ -944,6 +998,9 @@
     $('#play').onclick = () => music.togglePlayPause();
     $('#track-prev').onclick = () => music.prevTrack(true);
     $('#track-next').onclick = () => music.nextTrack(true);
+    if ($('#yt-toggle')) $('#yt-toggle').onclick = () => setYtVisible(!ytVisible, Boolean(music && music.adPlaying));
+    if ($('#yt-hide')) $('#yt-hide').onclick = () => setYtVisible(false, false);
+    if ($('#yt-ad-pill')) $('#yt-ad-pill').onclick = () => setYtVisible(true, true);
     $('#music-volume').oninput = (e) => music.setVolume(Number(e.target.value));
     $('#repeat').onchange = () => music.toggleRepeatMode();
     $('#track-list').onclick = (e) => {

@@ -435,7 +435,7 @@
         if (this.state !== 'idle' && this.state !== 'paused') {
           this.state = 'loading';
           this.statusMessage = this.adPlaying
-            ? 'YouTube đang phát quảng cáo ngắn, nhạc sẽ tự phát ngay sau đó...'
+            ? 'YouTube đang phát quảng cáo, bấm Hiện khung YouTube nếu muốn bỏ qua.'
             : 'Đang tải nhạc từ YouTube...';
           this._emit();
         }
@@ -486,12 +486,12 @@
       if (this.consecutiveErrors >= list.length) {
         this.state = 'error';
         this.statusMessage = 'Không phát được nhạc YouTube lúc này. Bạn có thể chọn file MP3 trong máy.';
-        this._notify('Các bài YouTube hiện không phát được — thử chọn file MP3 từ máy nhé.');
+        this._notify('Các bài YouTube hiện không phát được, thử chọn file MP3 từ máy nhé.');
         this._emit();
         return;
       }
 
-      this._notify(`Bài "${track.title}" ${reason} — đang tự chuyển sang bài tiếp theo...`);
+      this._notify(`Bài "${track.title}" ${reason}, đang tự chuyển sang bài tiếp theo...`);
       setTimeout(() => {
         this.nextTrack(true);
       }, 400);
@@ -547,7 +547,7 @@
             if (!this.adPlaying) {
               this.adPlaying = true;
               this.needsTap = false;
-              this.statusMessage = 'YouTube đang phát quảng cáo ngắn, nhạc sẽ tự phát ngay sau đó...';
+              this.statusMessage = 'YouTube đang phát quảng cáo, bấm Hiện khung YouTube nếu muốn bỏ qua.';
               this._emit();
             }
             return;
@@ -556,7 +556,7 @@
           // Nếu trình phát đã sẵn sàng nhưng đứng yên ở 0s sau 3.5 giây => trình duyệt đang chặn tự phát
           if (this.ytReady && !this.adPlaying && !this.needsTap && now - this._loadStartAt >= 3500 && ct < 0.05 && (ytState === -1 || ytState === 5 || ytState === 2)) {
             this.needsTap = true;
-            this.statusMessage = 'Trình duyệt tạm chặn tự phát — bấm nút Phát thêm lần nữa để bắt đầu.';
+            this.statusMessage = 'Trình duyệt tạm chặn tự phát, bấm Phát lần nữa hoặc mở khung YouTube.';
             this._emit();
             return;
           }
@@ -658,7 +658,7 @@
       } catch (err) {
         this.state = 'error';
         this.statusMessage = err && err.message ? err.message : 'Không tải được YouTube.';
-        this._notify('Chưa kết nối được YouTube — bạn có thể nghe file MP3 từ máy khi đọc offline.');
+        this._notify('Chưa kết nối được YouTube, bạn có thể nghe file MP3 từ máy khi đọc offline.');
         this._emit();
       }
     }
