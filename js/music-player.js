@@ -75,43 +75,54 @@
   };
 
   /**
-   * Extract 11-char YouTube videoId from watch, youtu.be, shorts, embed, music.youtube, or raw ID
+   * Extract 11-char YouTube videoId from watch, youtu.be, shorts, live, embed, music.youtube, mobile share text, or raw ID
    */
   function parseYoutubeVideoId(rawInput) {
-    const input = String(rawInput || '').trim();
-    if (!input) return null;
+    const cleaned = String(rawInput || '')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .trim();
+    if (!cleaned) return null;
 
     // Raw 11-character YouTube ID
-    if (/^[a-zA-Z0-9_-]{11}$/.test(input)) {
-      return input;
+    if (/^[a-zA-Z0-9_-]{11}$/.test(cleaned)) {
+      return cleaned;
     }
+
+    // Extract embedded URL if user pasted share text like "Tên bài hát https://youtu.be/..."
+    const urlMatch = cleaned.match(/https?:\/\/[^\s"'<>]+/i);
+    const input = urlMatch ? urlMatch[0] : cleaned;
 
     try {
       const normalized = /^https?:\/\//i.test(input) ? input : 'https://' + input;
       const u = new URL(normalized);
-      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+      const host = u.hostname.replace(/^(www|m|music)\./i, '').toLowerCase();
 
       if (host === 'youtu.be') {
         const seg = u.pathname.replace(/^\/+/, '').split('/')[0];
         if (/^[a-zA-Z0-9_-]{11}$/.test(seg)) return seg;
       }
 
-      if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+      if (host === 'youtube.com' || host.endsWith('.youtube.com') || host.endsWith('youtube-nocookie.com')) {
         const vParam = u.searchParams.get('v');
         if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+
+        // Handle YouTube attribution_link (?u=/watch%3Fv%3D...)
+        const nestedU = u.searchParams.get('u');
+        if (nestedU) {
+          const inner = parseYoutubeVideoId('https://www.youtube.com' + nestedU);
+          if (inner) return inner;
+        }
 
         const parts = u.pathname.replace(/^\/+/, '').split('/');
         if (['embed', 'shorts', 'live', 'v'].includes(parts[0]) && parts[1]) {
           if (/^[a-zA-Z0-9_-]{11}$/.test(parts[1])) return parts[1];
         }
       }
-    } catch (_err) {
-      // Fallback regex
-      const m = input.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
-      if (m) return m[1];
-    }
+    } catch (_err) {}
 
-    return null;
+    // Fallback regex for unusual share formats
+    const m = cleaned.match(/(?:[?&]v=|youtu\.be\/|shorts\/|embed\/|live\/|\/v\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
   }
 
   // Shared loader for official YouTube IFrame Player API
@@ -198,6 +209,13 @@
       this.loadedYtVideoId = null;
       this.failedVideoIds = new Set();
       this.consecutiveErrors = 0;
+      this.adPlaying = false;
+      this.needsTap = false;
+      this.lastYtErrorCode = null;
+      this._loadCheckTimer = 0;
+      this._loadStartAt = 0;
+      this._lastProgressTime = 0;
+      this._lastProgressAt = 0;
 
       // Local offline MP3 audio element (completely separate from Ambient & Read-Aloud)
       this.localAudio = new Audio();
@@ -306,7 +324,18 @@
       return;
     }
 
-    async _ensureYtPlayer(initialVideoId) {
+    /**
+     * Khởi tạo sẵn YouTube IFrame API khi người dùng mở bảng âm thanh,
+     * giúp cú bấm Phát / Thêm link ngay sau đó chạy đồng bộ trong cùng thao tác tay (không bị chặn autoplay trên điện thoại).
+     */
+    prewarm() {
+      if (this.ytReady || this.ytInitPromise) return;
+      const track = this.getCurrentTrack();
+      const seedId = track && track.source === 'youtube' ? track.videoId : BUILTIN_TRACKS[0].videoId;
+      this._ensureYtPlayer(seedId, false).catch(() => {});
+    }
+
+    async _ensureYtPlayer(initialVideoId, autoStart = false) {
       if (this.ytPlayer && this.ytReady) return this.ytPlayer;
       if (this.ytInitPromise) return this.ytInitPromise;
 
@@ -320,8 +349,8 @@
             }
 
             const playerVars = {
-              autoplay: 0,
-              controls: 0,
+              autoplay: autoStart ? 1 : 0,
+              controls: 1,
               disablekb: 1,
               fs: 0,
               iv_load_policy: 3,
@@ -333,15 +362,22 @@
               playerVars.origin = global.location.origin;
             }
 
+            const vid = initialVideoId || BUILTIN_TRACKS[0].videoId;
             this.ytPlayer = new YT.Player(this.hostElementId, {
-              width: '200',
-              height: '200',
-              videoId: initialVideoId || BUILTIN_TRACKS[0].videoId,
+              width: '320',
+              height: '180',
+              videoId: vid,
               playerVars,
               events: {
                 onReady: (ev) => {
                   this.ytReady = true;
+                  this.loadedYtVideoId = vid;
                   try {
+                    const ifr = ev.target.getIframe && ev.target.getIframe();
+                    if (ifr) {
+                      ifr.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+                      ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                    }
                     ev.target.setVolume(this._ytLevel());
                   } catch (_e) {}
                   resolve(ev.target);
@@ -370,6 +406,9 @@
       if (s === YT.PlayerState.PLAYING) {
         this.failedVideoIds.delete(track.videoId);
         this.consecutiveErrors = 0;
+        this.adPlaying = false;
+        this.needsTap = false;
+        this.lastYtErrorCode = null;
         this.state = 'playing';
         this.statusMessage = 'Đang phát từ YouTube';
         // Auto-upgrade fallback title of custom YouTube track from live player metadata
@@ -386,16 +425,23 @@
         }
         this._emit();
       } else if (s === YT.PlayerState.PAUSED) {
+        this.adPlaying = false;
         if (this.state !== 'idle') {
           this.state = 'paused';
           this.statusMessage = 'Đã tạm dừng';
           this._emit();
         }
       } else if (s === YT.PlayerState.BUFFERING) {
-        this.state = 'loading';
-        this.statusMessage = 'Đang tải nhạc từ YouTube...';
-        this._emit();
+        if (this.state !== 'idle' && this.state !== 'paused') {
+          this.state = 'loading';
+          this.statusMessage = this.adPlaying
+            ? 'YouTube đang chạy quảng cáo trước bài nhạc — bạn có thể bấm Bỏ qua trên khung video'
+            : 'Đang tải nhạc từ YouTube...';
+          this._emit();
+        }
       } else if (s === YT.PlayerState.ENDED) {
+        this.adPlaying = false;
+        this.needsTap = false;
         if (this.repeatMode === 'one') {
           try {
             this.ytPlayer.seekTo(0, true);
@@ -412,20 +458,34 @@
       const track = this.getCurrentTrack();
       if (!track || track.source !== 'youtube') return;
 
+      this.adPlaying = false;
+      this.needsTap = false;
+      this.lastYtErrorCode = code;
       this.failedVideoIds.add(track.videoId);
       this.consecutiveErrors += 1;
 
       const list = this.getPlaylist();
       const reason =
         code === 101 || code === 150
-          ? 'bị chủ kênh chặn nhúng'
+          ? 'bị chủ kênh tắt quyền phát trên web ngoài'
           : code === 100
-          ? 'không còn tồn tại hoặc riêng tư'
+          ? 'không còn tồn tại hoặc đang để riêng tư'
+          : code === 153
+          ? 'bị YouTube từ chối cấu hình nhúng'
           : 'không thể phát lúc này';
+
+      // Nếu là link người dùng vừa tự dán mà bị chủ kênh chặn nhúng / không tồn tại, báo rõ ràng thay vì im lặng bỏ qua
+      if (track.group === 'custom' && (code === 100 || code === 101 || code === 150)) {
+        this.state = 'error';
+        this.statusMessage = `Video này ${reason}. Hãy thử link bản khác (ví dụ bản lyric hoặc piano cover).`;
+        this._notify(`"${track.title}" ${reason}.`);
+        this._emit();
+        return;
+      }
 
       if (this.consecutiveErrors >= list.length) {
         this.state = 'error';
-        this.statusMessage = 'Không phát được nhạc YouTube. Bạn có thể chọn file MP3 offline từ máy.';
+        this.statusMessage = 'Không phát được nhạc YouTube lúc này. Bạn có thể bấm khung YouTube hoặc chọn file MP3 trong máy.';
         this._notify('Các bài YouTube hiện không phát được — thử chọn file MP3 từ máy nhé.');
         this._emit();
         return;
@@ -434,23 +494,81 @@
       this._notify(`Bài "${track.title}" ${reason} — đang tự chuyển sang bài tiếp theo...`);
       setTimeout(() => {
         this.nextTrack(true);
-      }, 350);
+      }, 400);
     }
 
-    // mạng yếu thì YouTube cứ báo đang tải mãi. Quá 20 giây thì báo thật là chưa phát được
+    // Theo dõi trạng thái tải YouTube:
+    // - Nếu YouTube đang phát quảng cáo đầu video (playerState === -1 nhưng currentTime tăng dần): KHÔNG cắt ngang!
+    // - Nếu trình duyệt điện thoại / máy khác chặn tự phát (đứng yên ở 0s sau ~4 giây): hiện khung YouTube để người dùng chạm trực tiếp.
+    // - Chỉ báo lỗi khi thực sự mất mạng / đứng hoàn toàn quá 25 giây.
     _watchLoading() {
-      if (this.state !== 'loading') {
+      const track = this.getCurrentTrack();
+      const watchingYt = this.state === 'loading' && track && track.source === 'youtube';
+      if (!watchingYt) {
+        clearInterval(this._loadCheckTimer);
+        this._loadCheckTimer = 0;
         clearTimeout(this.loadTimer);
         this.loadTimer = 0;
-      } else if (!this.loadTimer) {
-        this.loadTimer = setTimeout(() => {
-          this.loadTimer = 0;
-          if (this.state !== 'loading') return;
-          this._pauseYoutube();
-          this.state = 'error';
-          this.statusMessage = 'Mạng yếu hoặc mất mạng nên chưa phát được nhạc. Bấm Phát để thử lại.';
-          this._emit();
-        }, 20000);
+        return;
+      }
+
+      if (!this._loadCheckTimer) {
+        this._loadStartAt = Date.now();
+        this._lastProgressTime = -1;
+        this._lastProgressAt = Date.now();
+        this._loadCheckTimer = setInterval(() => {
+          if (this.state !== 'loading') {
+            this._watchLoading();
+            return;
+          }
+          const now = Date.now();
+          let ytState = null;
+          let ct = 0;
+          if (this.ytPlayer && this.ytReady) {
+            try {
+              ytState = typeof this.ytPlayer.getPlayerState === 'function' ? this.ytPlayer.getPlayerState() : null;
+              ct = typeof this.ytPlayer.getCurrentTime === 'function' ? Number(this.ytPlayer.getCurrentTime()) || 0 : 0;
+            } catch (_e) {}
+          }
+
+          if (ytState === 1) {
+            this.adPlaying = false;
+            this.needsTap = false;
+            this.state = 'playing';
+            this.statusMessage = 'Đang phát từ YouTube';
+            this._emit();
+            return;
+          }
+
+          // Nếu thời gian đang chạy dù playerState là -1 => YouTube đang phát quảng cáo đầu video
+          if (ct > 0.05 && Math.abs(ct - this._lastProgressTime) > 0.05) {
+            this._lastProgressTime = ct;
+            this._lastProgressAt = now;
+            if (!this.adPlaying) {
+              this.adPlaying = true;
+              this.needsTap = false;
+              this.statusMessage = 'YouTube đang phát quảng cáo trước bài nhạc — chờ vài giây hoặc bấm Bỏ qua trên khung video';
+              this._emit();
+            }
+            return;
+          }
+
+          // Nếu trình phát đã sẵn sàng nhưng đứng yên ở 0s sau 3.5 giây => trình duyệt đang chặn tự phát (iPhone/Android/Chrome mới)
+          if (this.ytReady && !this.adPlaying && !this.needsTap && now - this._loadStartAt >= 3500 && ct < 0.05 && (ytState === -1 || ytState === 5 || ytState === 2)) {
+            this.needsTap = true;
+            this.statusMessage = 'Trình duyệt trên máy này cần bạn chạm nút Phát trực tiếp trong khung YouTube bên dưới';
+            this._emit();
+            return;
+          }
+
+          // Không có bất kỳ tiến triển nào quá 28 giây (khi không phải chờ người dùng chạm hoặc đang chạy quảng cáo)
+          if (!this.needsTap && !this.adPlaying && now - this._lastProgressAt >= 28000) {
+            this._pauseYoutube();
+            this.state = 'error';
+            this.statusMessage = 'Không kết nối được YouTube (mạng chậm hoặc bị chặn). Hãy bấm Phát để thử lại hoặc mở khung YouTube.';
+            this._emit();
+          }
+        }, 900);
       }
     }
 
@@ -496,19 +614,47 @@
         return;
       }
 
-      // YouTube track via hidden IFrame Player API
+      // YouTube track via IFrame Player API
       this._pauseLocalAudio();
+      this.adPlaying = false;
+      this.needsTap = false;
+      this.lastYtErrorCode = null;
+      this._loadStartAt = Date.now();
+      this._lastProgressTime = -1;
+      this._lastProgressAt = Date.now();
       this.state = 'loading';
       this.statusMessage = 'Đang kết nối trình phát YouTube...';
       this._emit();
 
+      // Gọi ĐỒNG BỘ ngay trong thao tác bấm nếu trình phát đã sẵn sàng (giữ nguyên quyền phát âm thanh trên điện thoại/Chrome mới)
+      if (this.ytPlayer && this.ytReady) {
+        try {
+          const sameLoaded = this.loadedYtVideoId === track.videoId;
+          this.loadedYtVideoId = track.videoId;
+          this.ytPlayer.setVolume(this._ytLevel());
+          if (sameLoaded && typeof this.ytPlayer.getPlayerState === 'function' && this.ytPlayer.getPlayerState() !== 0) {
+            this.ytPlayer.playVideo();
+          } else {
+            this.ytPlayer.loadVideoById({ videoId: track.videoId, startSeconds: 0 });
+          }
+          return;
+        } catch (_e) {}
+      }
+
       try {
-        const player = await this._ensureYtPlayer(track.videoId);
+        const player = await this._ensureYtPlayer(track.videoId, true);
         // Verify track wasn't changed while waiting for API init
         if (this.currentTrackId !== track.id) return;
-        this.loadedYtVideoId = track.videoId;
         player.setVolume(this._ytLevel());
-        player.loadVideoById({ videoId: track.videoId, startSeconds: 0 });
+        if (this.loadedYtVideoId !== track.videoId) {
+          this.loadedYtVideoId = track.videoId;
+          player.loadVideoById({ videoId: track.videoId, startSeconds: 0 });
+        } else {
+          const curState = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+          if (curState !== 1 && curState !== 3) {
+            player.playVideo();
+          }
+        }
       } catch (err) {
         this.state = 'error';
         this.statusMessage = err && err.message ? err.message : 'Không tải được YouTube.';
@@ -521,7 +667,7 @@
       const track = this.getCurrentTrack();
       if (!track) return;
 
-      if (this.state === 'playing' || this.state === 'loading') {
+      if (this.state === 'playing' || (this.state === 'loading' && !this.needsTap)) {
         this.pause();
         return;
       }
@@ -555,6 +701,8 @@
     }
 
     pause() {
+      this.adPlaying = false;
+      this.needsTap = false;
       this._pauseLocalAudio();
       this._pauseYoutube();
       this.state = 'paused';
@@ -593,12 +741,13 @@
     }
 
     /**
-     * Add a custom YouTube track from URL/ID, fetch title via oEmbed if online, persist to localStorage
+     * Add a custom YouTube track from URL/ID and start playing SYNCHRONOUSLY inside the click handler
+     * so mobile/desktop browsers never block autoplay; fetch real title in background afterward.
      */
     async addCustomYoutubeUrl(rawUrl, customTitle) {
       const videoId = parseYoutubeVideoId(rawUrl);
       if (!videoId) {
-        return { ok: false, error: 'Link YouTube không hợp lệ (hỗ trợ youtube.com/watch?v=... hoặc youtu.be/...).' };
+        return { ok: false, error: 'Đường dẫn này không phải link YouTube hợp lệ (hỗ trợ youtube.com, youtu.be, shorts, music.youtube).' };
       }
 
       // Check duplicate
@@ -610,28 +759,11 @@
         return { ok: true, track: existing, duplicate: true };
       }
 
-      let title = (customTitle || '').trim();
-      if (!title) {
-        try {
-          const resp = await fetch(
-            `https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}`
-          );
-          if (resp.ok) {
-            const meta = await resp.json();
-            if (meta && meta.title && !meta.error && !/^https?:\/\//i.test(meta.title.trim())) {
-              title = meta.title.trim();
-            }
-          }
-        } catch (_e) {}
-      }
-      if (!title) {
-        title = `Nhạc YouTube (${videoId})`;
-      }
-
+      const initialTitle = (customTitle || '').trim() || `Nhạc YouTube (${videoId})`;
       const track = {
         id: `yt-custom-${videoId}`,
         videoId,
-        title,
+        title: initialTitle,
         group: 'custom',
         source: 'youtube',
       };
@@ -639,8 +771,37 @@
       this.customYoutubeTracks.push(track);
       this._persistCustomTracks();
       this._emit();
+      // Phát ngay lập tức trong cùng thao tác bấm nút Thêm (không chờ fetch tiêu đề trước!)
       this.playTrackById(track.id);
+
+      // Lấy tên bài thật ở nền (YouTube oEmbed -> dự phòng noembed)
+      if (!customTitle) {
+        this._fetchYoutubeTitle(track).catch(() => {});
+      }
       return { ok: true, track };
+    }
+
+    async _fetchYoutubeTitle(track) {
+      const watchUrl = 'https://www.youtube.com/watch?v=' + track.videoId;
+      const endpoints = [
+        'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(watchUrl),
+        'https://noembed.com/embed?url=' + encodeURIComponent(watchUrl),
+      ];
+      for (const ep of endpoints) {
+        try {
+          const resp = await fetch(ep);
+          if (!resp.ok) continue;
+          const meta = await resp.json();
+          if (meta && meta.title && !meta.error && !/^https?:\/\//i.test(meta.title.trim())) {
+            if (/^Nhạc YouTube \(/.test(track.title)) {
+              track.title = meta.title.trim();
+              this._persistCustomTracks();
+              this._emit();
+            }
+            return;
+          }
+        } catch (_e) {}
+      }
     }
 
     removeCustomTrack(trackId) {
@@ -731,6 +892,9 @@
           syncWithLighting: this.syncWithLighting,
           statusMessage: this.statusMessage,
           failedVideoIds: this.failedVideoIds,
+          adPlaying: this.adPlaying,
+          needsTap: this.needsTap,
+          lastYtErrorCode: this.lastYtErrorCode,
         });
       }
     }

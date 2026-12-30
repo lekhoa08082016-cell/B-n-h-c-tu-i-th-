@@ -590,14 +590,14 @@
     panel = PANELS[name];
     backTo = document.activeElement;
     if (name === 'toc') fillToc();
-    else { syncMusic(); syncRoom(); }
+    else { music.prewarm(); syncMusic(); syncRoom(); }
     panel.el.hidden = $('#shade').hidden = false;
     panel.btn.setAttribute('aria-expanded', 'true');
     if (book) showBar();
     if (!calm) {
       gsap.killTweensOf(panel.el);
-      gsap.fromTo(panel.el, away(panel), { x: '0%', y: '0%', duration: 0.32, ease: 'power3.out' });
-    }
+      gsap.fromTo(panel.el, away(panel), { x: '0%', y: '0%', duration: 0.32, ease: 'power3.out', onComplete: syncYtDock });
+    } else syncYtDock();
     if (name === 'toc') { const now = panel.el.querySelector('[aria-current]'); if (now) now.scrollIntoView({ block: 'center' }); }
     panel.el.querySelector('[data-close]').focus({ preventScroll: true });
   }
@@ -606,6 +606,7 @@
     if (!panel) return;
     const p = panel;
     panel = null;
+    syncYtDock();
     $('#shade').hidden = true;
     p.btn.setAttribute('aria-expanded', 'false');
     const end = () => { p.el.hidden = true; if (gsap) gsap.set(p.el, { clearProps: 'transform' }); };
@@ -658,22 +659,77 @@
     return { state: music.state, title: t ? t.title : '' };
   }
 
+  let ytPinned = false;
+  let ytDockRaf = 0;
+
+  // Đặt khung YouTube trùng khít vào ô #yt-slot khi cần (chạy quảng cáo, điện thoại chặn tự phát, hoặc người dùng bấm mở)
+  // mà KHÔNG di chuyển iframe trong DOM để nhạc không bao giờ bị tải lại hay ngắt quãng.
+  function placeYtDock() {
+    const wrap = $('#yt-hidden-wrap');
+    const slot = $('#yt-slot');
+    if (!wrap || !slot) return;
+    const audioOpen = panel === PANELS.audio && !PANELS.audio.el.hidden;
+    const t = music && music.getCurrentTrack();
+    const isYt = Boolean(t && t.source === 'youtube');
+    const show = audioOpen && isYt && (ytPinned || Boolean(music && (music.adPlaying || music.needsTap)));
+    slot.hidden = !show;
+    const tog = $('#yt-toggle');
+    if (tog) {
+      tog.hidden = !isYt;
+      tog.setAttribute('aria-expanded', String(show));
+      tog.textContent = show ? 'Thu gọn khung YouTube' : 'Mở khung YouTube';
+    }
+    if (!show) {
+      wrap.classList.remove('docked');
+      wrap.style.left = wrap.style.top = wrap.style.right = wrap.style.bottom = wrap.style.width = wrap.style.height = wrap.style.clipPath = '';
+      return;
+    }
+    const r = slot.getBoundingClientRect();
+    const scrollBox = $('#audio-panel .scroll');
+    const sr = scrollBox ? scrollBox.getBoundingClientRect() : null;
+    const clipped = !r.width || !r.height || (sr && (r.bottom <= sr.top + 4 || r.top >= sr.bottom - 4));
+    if (clipped) {
+      wrap.classList.remove('docked');
+      wrap.style.left = wrap.style.top = wrap.style.right = wrap.style.bottom = wrap.style.width = wrap.style.height = wrap.style.clipPath = '';
+      return;
+    }
+    const clipTop = sr ? Math.max(0, Math.ceil(sr.top - r.top)) : 0;
+    const clipBottom = sr ? Math.max(0, Math.ceil(r.bottom - sr.bottom)) : 0;
+    wrap.classList.add('docked');
+    wrap.style.left = Math.round(r.left) + 'px';
+    wrap.style.top = Math.round(r.top) + 'px';
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
+    wrap.style.width = Math.round(r.width) + 'px';
+    wrap.style.height = Math.round(r.height) + 'px';
+    wrap.style.clipPath = clipTop || clipBottom ? `inset(${clipTop}px 0 ${clipBottom}px 0)` : '';
+  }
+
+  function syncYtDock() {
+    cancelAnimationFrame(ytDockRaf);
+    ytDockRaf = requestAnimationFrame(placeYtDock);
+  }
+
   function syncMusic() {
     if (BanHoc.Desk) BanHoc.Desk.onMusic(musicInfo());
-    if (PANELS.audio.el.hidden && panel !== PANELS.audio) return;
+    if (PANELS.audio.el.hidden && panel !== PANELS.audio) {
+      placeYtDock();
+      return;
+    }
     const t = music.getCurrentTrack(), s = music.state, on = s === 'playing', local = t.source === 'local';
     $('#tape').classList.toggle('spin', on);
     $('#track').textContent = short(t.title);
-    $('#play').textContent = on ? 'Tạm dừng' : s === 'loading' ? 'Đang tải' : 'Phát';
+    $('#play').textContent = on ? 'Tạm dừng' : s === 'loading' ? (music.needsTap ? 'Thử lại' : 'Đang tải') : 'Phát';
     $('#music-note').className = s === 'error' ? 'fail' : '';
     $('#music-note').textContent =
-      s === 'error' ? (local ? 'Không mở được file nhạc này. Chọn file khác trong máy.' : 'Không phát được từ YouTube. Kiểm tra mạng, hoặc chọn file nhạc trong máy.')
+      s === 'error' ? (local ? 'Không mở được file nhạc này. Chọn file khác trong máy.' : (music.statusMessage || 'Không phát được từ YouTube. Kiểm tra mạng, hoặc chọn file nhạc trong máy.'))
       : on ? 'Đang phát'
-      : s === 'loading' ? (local ? 'Đang mở file nhạc' : 'Đang tải nhạc từ YouTube')
+      : s === 'loading' ? (local ? 'Đang mở file nhạc' : (music.adPlaying || music.needsTap ? music.statusMessage : 'Đang tải nhạc từ YouTube'))
       : s === 'paused' ? 'Đã tạm dừng'
       : 'Nhạc trong danh sách cần có mạng';
     setLevel('music', music.volume);
     $('#repeat').checked = music.repeatMode === 'one';
+    syncYtDock();
 
     const list = $('#track-list'), all = music.getPlaylist(), held = list.contains(document.activeElement) && document.activeElement.dataset.play;
     list.textContent = '';
@@ -730,6 +786,14 @@
     music.onNotice = (t) => toast(t);
 
     $('#play').onclick = () => music.togglePlayPause();
+    $('#yt-toggle').onclick = () => {
+      ytPinned = !ytPinned;
+      if (ytPinned) music.prewarm();
+      syncYtDock();
+    };
+    const audioScroll = $('#audio-panel .scroll');
+    if (audioScroll) audioScroll.addEventListener('scroll', syncYtDock, { passive: true });
+    global.addEventListener('resize', syncYtDock);
     $('#track-prev').onclick = () => music.prevTrack(true);
     $('#track-next').onclick = () => music.nextTrack(true);
     $('#music-volume').oninput = (e) => music.setVolume(Number(e.target.value));
@@ -746,8 +810,12 @@
       note.textContent = url ? '' : 'Bạn chưa dán đường dẫn.';
       if (!url) return;
       const r = await music.addCustomYoutubeUrl(url);
-      if (r.ok) $('#yt-url').value = '';
-      else note.textContent = 'Đường dẫn này không phải của YouTube.';
+      if (r.ok) {
+        $('#yt-url').value = '';
+        note.textContent = '';
+      } else {
+        note.textContent = r.error || 'Đường dẫn này không phải của YouTube.';
+      }
     };
     $('#pick-music').onclick = () => $('#music-files').click();
     $('#music-files').onchange = (e) => {
