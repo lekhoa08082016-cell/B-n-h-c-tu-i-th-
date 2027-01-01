@@ -603,14 +603,20 @@
     else if (name === 'audio') { music.prewarm(); syncMusic(); syncRoom(); }
     else if (name === 'weather') syncWeatherUi();
     panel.el.hidden = $('#shade').hidden = false;
-    panel.el.inert = false;
     panel.btn.setAttribute('aria-expanded', 'true');
-    if (name === 'audio') syncYtFrame();
     if (book) showBar();
     if (!calm) {
       gsap.killTweensOf(panel.el);
-      gsap.fromTo(panel.el, away(panel), { x: '0%', y: '0%', duration: 0.32, ease: 'power3.out' });
+      gsap.fromTo(panel.el, away(panel), {
+        x: '0%',
+        y: '0%',
+        duration: 0.32,
+        ease: 'power3.out',
+        onUpdate: name === 'audio' ? positionYtOverSlot : undefined,
+        onComplete: name === 'audio' ? positionYtOverSlot : undefined,
+      });
     }
+    if (name === 'audio') syncYtFrame();
     if (name === 'toc') { const now = panel.el.querySelector('[aria-current]'); if (now) now.scrollIntoView({ block: 'center' }); }
     panel.el.querySelector('[data-close]').focus({ preventScroll: true });
   }
@@ -621,7 +627,8 @@
     panel = null;
     $('#shade').hidden = true;
     p.btn.setAttribute('aria-expanded', 'false');
-    const end = () => { p.el.hidden = true; p.el.inert = true; if (gsap) gsap.set(p.el, { clearProps: 'transform' }); if (p === PANELS.audio) syncYtFrame(); };
+    if (p === PANELS.audio) syncYtFrame();
+    const end = () => { p.el.hidden = true; if (gsap) gsap.set(p.el, { clearProps: 'transform' }); };
     if (!calm) gsap.killTweensOf(p.el);
     if (now === true || calm) end();
     else gsap.to(p.el, { ...away(p), duration: 0.2, ease: 'power2.out', onComplete: end });
@@ -663,7 +670,7 @@
   // ÂM THANH
   // ==========================================================================
 
-  const GROUPS = [['scene', 'Nhạc không lời'], ['nostalgia', 'Nhạc tuổi học trò'], ['custom', 'Bài bạn thêm từ YouTube'], ['local', 'Nhạc trong máy']];
+  const GROUPS = [['builtin', 'Nhạc có sẵn'], ['custom', 'Bài bạn thêm từ YouTube'], ['local', 'Nhạc trong máy']];
   const ROOMS = [
     ['', 'Tắt'],
     ['weather', 'Theo thời tiết ngoài cửa', 'Tự đổi theo tỉnh, tháng, mái nhà và đóng/mở cửa sổ'],
@@ -875,8 +882,41 @@
   let ytVisible = false;
   let ytOpenedForAd = false;
 
-  function syncYtFrame() {
+  function positionYtOverSlot() {
     const wrap = $('#yt-hidden-wrap');
+    const slot = $('#yt-slot');
+    const scroller = $('#audio-panel .scroll');
+    if (!wrap) return;
+    const audioOpen = panel === PANELS.audio && !PANELS.audio.el.hidden;
+    const show = ytVisible && audioOpen && slot && !slot.hidden;
+    if (!show) {
+      wrap.classList.remove('open');
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.style.left = '0px';
+      wrap.style.top = '0px';
+      wrap.style.width = '320px';
+      wrap.style.height = '180px';
+      wrap.style.clipPath = '';
+      return;
+    }
+    const r = slot.getBoundingClientRect();
+    const s = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: global.innerHeight, left: 0, right: global.innerWidth };
+    wrap.style.left = r.left + 'px';
+    wrap.style.top = r.top + 'px';
+    wrap.style.width = Math.max(1, r.width) + 'px';
+    wrap.style.height = Math.max(1, r.height) + 'px';
+    const ct = Math.max(0, s.top - r.top);
+    const cb = Math.max(0, r.bottom - s.bottom);
+    const cl = Math.max(0, s.left - r.left);
+    const cr = Math.max(0, r.right - s.right);
+    wrap.style.clipPath = `inset(${ct}px ${cr}px ${cb}px ${cl}px round 8px)`;
+    const clippedOut = ct + cb >= r.height - 2 || cl + cr >= r.width - 2;
+    wrap.classList.toggle('open', !clippedOut);
+    wrap.setAttribute('aria-hidden', clippedOut ? 'true' : 'false');
+  }
+
+  function syncYtFrame() {
+    const slot = $('#yt-slot');
     const toggle = $('#yt-toggle');
     const pill = $('#yt-ad-pill');
     const t = music && music.getCurrentTrack();
@@ -894,10 +934,7 @@
       ytOpenedForAd = false;
     }
 
-    if (wrap) {
-      wrap.classList.toggle('open', ytVisible);
-      wrap.setAttribute('aria-hidden', ytVisible ? 'false' : 'true');
-    }
+    if (slot) slot.hidden = !(isYt && ytVisible);
     if (toggle) {
       toggle.hidden = !isYt;
       toggle.classList.toggle('ad', adOrTap && !ytVisible);
@@ -917,6 +954,7 @@
           : 'Bấm để mở YouTube phát nhạc';
       }
     }
+    positionYtOverSlot();
   }
 
   function setYtVisible(open, forAd = false) {
@@ -930,17 +968,17 @@
     if (BanHoc.Desk) BanHoc.Desk.onMusic(musicInfo());
     syncYtFrame();
     if (PANELS.audio.el.hidden && panel !== PANELS.audio) return;
-    const t = music.getCurrentTrack(), s = music.state, on = s === 'playing', local = t.source === 'local';
+    const t = music.getCurrentTrack(), s = music.state, on = s === 'playing', isYt = t.source === 'youtube';
     $('#tape').classList.toggle('spin', on);
     $('#track').textContent = short(t.title);
     $('#play').textContent = on ? 'Tạm dừng' : s === 'loading' ? (music.needsTap ? 'Phát' : 'Đang tải') : 'Phát';
     $('#music-note').className = s === 'error' ? 'fail' : '';
     $('#music-note').textContent =
-      s === 'error' ? (local ? 'Không mở được file nhạc này. Chọn file khác trong máy.' : (music.statusMessage || 'Không phát được từ YouTube. Kiểm tra mạng, hoặc chọn file nhạc trong máy.'))
+      s === 'error' ? (!isYt ? 'Không mở được file nhạc này.' : (music.statusMessage || 'Không phát được từ YouTube. Kiểm tra mạng hoặc nghe nhạc có sẵn.'))
       : on ? 'Đang phát'
-      : s === 'loading' ? (local ? 'Đang mở file nhạc' : (music.adPlaying || music.needsTap ? music.statusMessage : 'Đang tải nhạc từ YouTube'))
+      : s === 'loading' ? (!isYt ? 'Đang mở bản nhạc' : (music.adPlaying || music.needsTap ? music.statusMessage : 'Đang tải nhạc từ YouTube'))
       : s === 'paused' ? 'Đã tạm dừng'
-      : 'Nhạc trong danh sách cần có mạng';
+      : isYt ? 'Nhạc từ YouTube cần có mạng' : 'Nhạc có sẵn, phát trực tiếp không cần mạng';
     setLevel('music', music.volume);
     $('#repeat').checked = music.repeatMode === 'one';
 
@@ -1003,6 +1041,9 @@
     $('#track-next').onclick = () => music.nextTrack(true);
     if ($('#yt-toggle')) $('#yt-toggle').onclick = () => setYtVisible(!ytVisible, Boolean(music && music.adPlaying));
     if ($('#yt-ad-pill')) $('#yt-ad-pill').onclick = () => { openPanel('audio'); setYtVisible(true, true); };
+    const audioScroll = $('#audio-panel .scroll');
+    if (audioScroll) audioScroll.addEventListener('scroll', positionYtOverSlot, { passive: true });
+    global.addEventListener('resize', positionYtOverSlot);
     $('#music-volume').oninput = (e) => music.setVolume(Number(e.target.value));
     $('#repeat').onchange = () => music.toggleRepeatMode();
     $('#track-list').onclick = (e) => {

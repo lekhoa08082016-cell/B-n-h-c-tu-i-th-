@@ -19,13 +19,12 @@ body { font-family: "Be Vietnam Pro", system-ui, sans-serif; color: var(--muc); 
 button, input { font: inherit; color: inherit; }
 [hidden], .hidden { display: none !important; }
 
-/* Giữ bảng Âm thanh trong cây hiển thị khi đóng để khung YouTube bên trong vẫn phát nhạc liên tục */
-#audio-panel[hidden] { display: flex !important; opacity: .001; pointer-events: none; z-index: -1; transform: translateX(110%); box-shadow: none; }
-#yt-hidden-wrap { position: relative; width: 100%; height: 0; overflow: hidden; margin: 0; border-radius: 8px; opacity: .001; pointer-events: none; transition: opacity .2s ease; }
-#yt-hidden-wrap.open { height: auto; aspect-ratio: 16 / 9; margin: 2px 0 14px; opacity: 1; pointer-events: auto; }
-#yt-box { width: 100%; min-width: 280px; height: 180px; background: #1a1410; }
-#yt-hidden-wrap.open #yt-box { height: 100%; }
+/* Khung YouTube nằm ngoài bảng Âm thanh để không bao giờ bị tải lại; khi mở sẽ khớp đúng tọa độ ô #yt-slot bên trong bảng */
+#yt-hidden-wrap { position: fixed; left: 0; top: 0; width: 320px; height: 180px; border-radius: 8px; overflow: hidden; background: #1a1410; opacity: .001; pointer-events: none; z-index: -1; }
+#yt-hidden-wrap.open { opacity: 1; pointer-events: auto; z-index: 45; }
+#yt-box { width: 100%; height: 100%; background: #1a1410; }
 #yt-box iframe { display: block; width: 100%; height: 100%; border: 0; }
+#yt-slot { width: 100%; aspect-ratio: 16 / 9; margin: 2px 0 14px; border-radius: 8px; background: #1a1410; }
 #yt-ad-pill { position: fixed; right: 18px; bottom: calc(18px + var(--duoi)); z-index: 50; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #a98c60; background: var(--giay); color: var(--nau); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px #1d0e0644; cursor: pointer; }
 #yt-ad-pill:hover { background: var(--giay2); }
 .panel #yt-toggle { display: block; width: 100%; margin: -4px 0 10px; min-height: 40px; color: var(--nau); font-size: 14.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 5px; }
@@ -261,7 +260,6 @@ button, input { font: inherit; color: inherit; }
   .week { margin: 0 6px 0 20px; grid-template-columns: 76px 1fr; }
   #audio-panel section, #weather-panel .wx-sec { padding: 16px 18px; }
   #wx-months { grid-template-columns: repeat(3, 1fr); }
-  #audio-panel[hidden] { transform: translateY(110%); }
   #yt-ad-pill { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(14px + var(--duoi)); max-width: calc(100vw - 24px); white-space: nowrap; }
 }
 /* cảm ứng: cú chạm và vuốt ở mép đi thẳng xuống trang sách */

@@ -3,76 +3,51 @@
 
   const BanHoc = (global.BanHoc = global.BanHoc || {});
 
-  // Built-in nostalgic Vietnamese childhood YouTube playlist
+  // 6 bản nhạc không lời có sẵn ngay trong ứng dụng (Public Domain & CC0, phát ngoại tuyến không quảng cáo)
   const BUILTIN_TRACKS = [
-    // A. Nhạc theo 3 bối cảnh đọc sách
     {
-      id: 'yt-morning',
-      videoId: 'v9q5nLObrpo',
-      title: 'Sáng trong lớp (Buổi sáng những năm 2000)',
-      group: 'scene',
-      sceneKey: 'morning',
-      source: 'youtube',
+      id: 'builtin-sang',
+      audioUrl: './assets/music/sang-trong-lop.mp3',
+      title: 'Sáng trong lớp',
+      group: 'builtin',
+      source: 'builtin',
     },
     {
-      id: 'yt-noon',
-      videoId: 'jyEyUr3yBGs',
-      title: 'Trưa hè ở nhà (Piano & Sáo trúc)',
-      group: 'scene',
-      sceneKey: 'vintage',
-      source: 'youtube',
+      id: 'builtin-trua',
+      audioUrl: './assets/music/trua-he-o-nha.mp3',
+      title: 'Trưa hè ở nhà',
+      group: 'builtin',
+      source: 'builtin',
     },
     {
-      id: 'yt-night',
-      videoId: 'tddKxQYCNlM',
-      title: 'Tối học bài (Piano & Tiếng mưa)',
-      group: 'scene',
-      sceneKey: 'lamp',
-      source: 'youtube',
-    },
-    // B. Nhạc lẻ tuổi học trò
-    {
-      id: 'yt-giac-mo-trua',
-      videoId: 'CYDTITSh4j4',
-      title: 'Giấc Mơ Trưa (Sáo trúc)',
-      group: 'nostalgia',
-      source: 'youtube',
+      id: 'builtin-toi',
+      audioUrl: './assets/music/toi-hoc-bai.mp3',
+      title: 'Tối học bài',
+      group: 'builtin',
+      source: 'builtin',
     },
     {
-      id: 'yt-xe-dap',
-      videoId: 'sFRCjanqbkw',
-      title: 'Xe Đạp (Piano)',
-      group: 'nostalgia',
-      source: 'youtube',
+      id: 'builtin-mo-mong',
+      audioUrl: './assets/music/mo-mong-tuoi-tho.mp3',
+      title: 'Mơ mộng tuổi thơ',
+      group: 'builtin',
+      source: 'builtin',
     },
     {
-      id: 'yt-phuong-hong',
-      videoId: '3NH1EhOKeCE',
-      title: 'Phượng Hồng (Piano)',
-      group: 'nostalgia',
-      source: 'youtube',
+      id: 'builtin-chieu-gio',
+      audioUrl: './assets/music/chieu-gio-nhe.mp3',
+      title: 'Chiều gió nhẹ',
+      group: 'builtin',
+      source: 'builtin',
     },
     {
-      id: 'yt-mau-nang',
-      videoId: 'F78uqULgIc0',
-      title: 'Màu Nắng Học Trò (Piano)',
-      group: 'nostalgia',
-      source: 'youtube',
-    },
-    {
-      id: 'yt-nam-thang-ay',
-      videoId: 'o3EAy282el0',
-      title: 'Năm Tháng Ấy (Lofi)',
-      group: 'nostalgia',
-      source: 'youtube',
+      id: 'builtin-khuc-ru',
+      audioUrl: './assets/music/khuc-ru-em-dem.mp3',
+      title: 'Giai điệu yên bình',
+      group: 'builtin',
+      source: 'builtin',
     },
   ];
-
-  const LIGHTING_TO_TRACK_ID = {
-    morning: 'yt-morning',
-    vintage: 'yt-noon',
-    lamp: 'yt-night',
-  };
 
   /**
    * Extract 11-char YouTube videoId from watch, youtu.be, shorts, live, embed, music.youtube, mobile share text, or raw ID
@@ -198,7 +173,11 @@
         : [];
       this.localMp3Tracks = []; // { id, title, objectUrl, group: 'local', source: 'local' }
 
-      this.currentTrackId = saved.lastTrackId || BUILTIN_TRACKS[0].id;
+      const allInitIds = new Set([...BUILTIN_TRACKS, ...this.customYoutubeTracks].map((t) => t.id));
+      this.currentTrackId =
+        saved.lastTrackId && (allInitIds.has(saved.lastTrackId) || saved.lastTrackId.startsWith('local-'))
+          ? saved.lastTrackId
+          : BUILTIN_TRACKS[0].id;
       this.state = 'idle'; // 'idle' | 'loading' | 'playing' | 'paused' | 'error'
       this.statusMessage = 'Chọn một bản nhạc hoặc bấm Phát';
 
@@ -245,7 +224,8 @@
       this.localAudio.addEventListener('playing', () => {
         this.consecutiveErrors = 0;
         this.state = 'playing';
-        this.statusMessage = 'Đang phát nhạc MP3 cục bộ';
+        const cur = this.getCurrentTrack();
+        this.statusMessage = cur && cur.source === 'builtin' ? 'Đang phát nhạc có sẵn' : 'Đang phát nhạc trong máy';
         this._emit();
       });
       this.localAudio.addEventListener('pause', () => {
@@ -264,9 +244,11 @@
         }
       });
       this.localAudio.addEventListener('error', () => {
-        if (this.getCurrentTrack()?.source !== 'local') return;
-        this._notify('File MP3 hiện tại không phát được, chuyển sang bài tiếp theo.');
-        this.nextTrack(true);
+        const cur = this.getCurrentTrack();
+        if (!cur || (cur.source !== 'local' && cur.source !== 'builtin')) return;
+        this.state = 'error';
+        this.statusMessage = 'Không mở được file nhạc này.';
+        this._emit();
       });
     }
 
@@ -331,8 +313,12 @@
     prewarm() {
       if (this.ytReady || this.ytInitPromise) return;
       const track = this.getCurrentTrack();
-      const seedId = track && track.source === 'youtube' ? track.videoId : BUILTIN_TRACKS[0].videoId;
-      this._ensureYtPlayer(seedId, false).catch(() => {});
+      const seedTrack =
+        track && track.source === 'youtube'
+          ? track
+          : this.customYoutubeTracks[0] || null;
+      if (!seedTrack || !seedTrack.videoId) return;
+      this._ensureYtPlayer(seedTrack.videoId, false).catch(() => {});
     }
 
     async _ensureYtPlayer(initialVideoId, autoStart = false) {
@@ -439,6 +425,13 @@
             : 'Đang tải nhạc từ YouTube...';
           this._emit();
         }
+      } else if (s === YT.PlayerState.CUED) {
+        this.adPlaying = false;
+        if (this.state === 'playing') {
+          this.state = 'paused';
+          this.statusMessage = 'Đã tạm dừng';
+          this._emit();
+        }
       } else if (s === YT.PlayerState.ENDED) {
         this.adPlaying = false;
         this.needsTap = false;
@@ -474,27 +467,11 @@
           ? 'bị YouTube từ chối cấu hình nhúng'
           : 'không thể phát lúc này';
 
-      // Nếu là link người dùng vừa tự dán mà bị chủ kênh chặn nhúng / không tồn tại, báo rõ ràng thay vì im lặng bỏ qua
-      if (track.group === 'custom' && (code === 100 || code === 101 || code === 150)) {
-        this.state = 'error';
-        this.statusMessage = `Video này ${reason}. Hãy thử link bản khác (ví dụ bản lyric hoặc piano cover).`;
-        this._notify(`"${track.title}" ${reason}.`);
-        this._emit();
-        return;
-      }
-
-      if (this.consecutiveErrors >= list.length) {
-        this.state = 'error';
-        this.statusMessage = 'Không phát được nhạc YouTube lúc này. Bạn có thể chọn file MP3 trong máy.';
-        this._notify('Các bài YouTube hiện không phát được, thử chọn file MP3 từ máy nhé.');
-        this._emit();
-        return;
-      }
-
-      this._notify(`Bài "${track.title}" ${reason}, đang tự chuyển sang bài tiếp theo...`);
-      setTimeout(() => {
-        this.nextTrack(true);
-      }, 400);
+      // Báo lỗi rõ ràng trên đúng bài vừa chọn, không tự ý nhảy sang video khác gây rối
+      this.state = 'error';
+      this.statusMessage = `Video này ${reason}. Hãy thử link bản khác hoặc nghe nhạc có sẵn.`;
+      this._notify(`"${track.title}" ${reason}.`);
+      this._emit();
     }
 
     // Theo dõi trạng thái tải YouTube:
@@ -594,21 +571,27 @@
       this.currentTrackId = track.id;
       BanHoc.Storage.updateMusicSettings({ lastTrackId: track.id });
 
-      if (track.source === 'local') {
+      if (track.source === 'builtin' || track.source === 'local') {
         this._pauseYoutube();
+        this.adPlaying = false;
+        this.needsTap = false;
         this.state = 'loading';
-        this.statusMessage = 'Đang mở file MP3 cục bộ...';
+        this.statusMessage = track.source === 'builtin' ? 'Đang mở nhạc có sẵn...' : 'Đang mở file nhạc trong máy...';
         this._emit();
 
-        if (this.localAudio.src !== track.objectUrl) {
-          this.localAudio.src = track.objectUrl;
+        const rawUrl = track.source === 'builtin' ? track.audioUrl : track.objectUrl;
+        const resolvedUrl = new URL(rawUrl, global.location.href).href;
+        if (this.localAudio.src !== resolvedUrl) {
+          this.localAudio.src = resolvedUrl;
+        } else {
+          try { this.localAudio.currentTime = 0; } catch (_e) {}
         }
         this.localAudio.volume = this._level();
         try {
           await this.localAudio.play();
         } catch (_err) {
           this.state = 'paused';
-          this.statusMessage = 'Bấm nút Phát để bắt đầu nghe MP3.';
+          this.statusMessage = 'Bấm Phát để bắt đầu nghe nhạc.';
           this._emit();
         }
         return;
@@ -629,7 +612,9 @@
       // Gọi ĐỒNG BỘ ngay trong thao tác bấm nếu trình phát đã sẵn sàng (giữ nguyên quyền phát âm thanh trên điện thoại/Chrome mới)
       if (this.ytPlayer && this.ytReady) {
         try {
-          const sameLoaded = this.loadedYtVideoId === track.videoId;
+          const vData = typeof this.ytPlayer.getVideoData === 'function' ? this.ytPlayer.getVideoData() : null;
+          const actualVid = vData && vData.video_id ? vData.video_id : this.loadedYtVideoId;
+          const sameLoaded = actualVid === track.videoId && this.loadedYtVideoId === track.videoId;
           this.loadedYtVideoId = track.videoId;
           this.ytPlayer.setVolume(this._ytLevel());
           if (sameLoaded && typeof this.ytPlayer.getPlayerState === 'function' && this.ytPlayer.getPlayerState() !== 0) {
@@ -672,8 +657,10 @@
         return;
       }
 
-      if (track.source === 'local') {
-        if (this.state === 'paused' && this.localAudio.src === track.objectUrl) {
+      if (track.source === 'builtin' || track.source === 'local') {
+        const rawUrl = track.source === 'builtin' ? track.audioUrl : track.objectUrl;
+        const resolvedUrl = new URL(rawUrl, global.location.href).href;
+        if (this.state === 'paused' && this.localAudio.src === resolvedUrl) {
           this.localAudio.volume = this._level();
           this.localAudio.play().catch(() => {});
         } else {
@@ -682,7 +669,7 @@
         return;
       }
 
-      // YouTube track resume (only if same videoId is still loaded) or fresh load
+      // YouTube track resume: chỉ tiếp tục nếu đúng videoId đang nằm trong iframe
       if (
         this.ytPlayer &&
         this.ytReady &&
@@ -690,9 +677,13 @@
         this.loadedYtVideoId === track.videoId
       ) {
         try {
-          this.ytPlayer.setVolume(this._ytLevel());
-          this.ytPlayer.playVideo();
-          return;
+          const vData = typeof this.ytPlayer.getVideoData === 'function' ? this.ytPlayer.getVideoData() : null;
+          const actualVid = vData && vData.video_id ? vData.video_id : '';
+          if (!actualVid || actualVid === track.videoId) {
+            this.ytPlayer.setVolume(this._ytLevel());
+            this.ytPlayer.playVideo();
+            return;
+          }
         } catch (_e) {}
       }
 
