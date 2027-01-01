@@ -423,13 +423,13 @@
       id: 'bac_trung_bo',
       name: 'Bắc Trung Bộ',
       landscape: 'coastal',
-      summary: 'Chuyển tiếp khắc nghiệt: hè hứng gió Lào khô nóng (T5–T7), mùa mưa bão lệch sang Thu – Đông (T9–T12).',
+      summary: 'Chuyển tiếp khắc nghiệt: hè hứng gió Lào khô nóng từ tháng 5 đến tháng 7, mùa mưa bão lệch sang thu đông từ tháng 9 đến tháng 12.',
       months: {
-        1: ['mua_phun', '15–21°C', 'Đông lạnh ẩm, trời nhiều mây và hay có mưa phùn nhẹ.'],
-        2: ['mua_phun', '16–22°C', 'Trời còn se lạnh, mưa nhỏ rải rác và độ ẩm không khí cao.'],
-        3: ['xuan_am', '19–26°C', 'Xuân ấm dần, ít mưa hơn, bầu trời sáng trong dịu mát.'],
-        4: ['nang_nong', '23–32°C', 'Chuyển sang mùa khô, nắng ấm tăng mạnh, chớm có đợt gió Tây Nam.'],
-        5: ['gio_lao', '26–37°C', 'Gió Lào (phơn Tây Nam) thổi mạnh, trời nắng nóng và khô rát.'],
+        1: ['mua_phun', '15 đến 21°C', 'Đông lạnh ẩm, trời nhiều mây và hay có mưa phùn nhẹ.'],
+        2: ['mua_phun', '16 đến 22°C', 'Trời còn se lạnh, mưa nhỏ rải rác và độ ẩm không khí cao.'],
+        3: ['xuan_am', '19 đến 26°C', 'Xuân ấm dần, ít mưa hơn, bầu trời sáng trong dịu mát.'],
+        4: ['nang_nong', '23 đến 32°C', 'Chuyển sang mùa khô, nắng ấm tăng mạnh, chớm có đợt gió Tây Nam.'],
+        5: ['gio_lao', '26 đến 37°C', 'Gió Lào Tây Nam thổi mạnh, trời nắng nóng và khô rát.'],
         6: ['gio_lao', '28–40°C', 'Cao điểm gió Lào Bắc Trung Bộ, nắng hầm hập và gió nóng cuốn lá.'],
         7: ['gio_lao', '28–39°C', 'Tiếp diễn gió Lào khô nóng gay gắt, trời nắng chói chang suốt ngày.'],
         8: ['nang_gat', '27–36°C', 'Cuối đợt gió Lào, vẫn nắng gắt nhưng bắt đầu có dông chiều tối.'],
@@ -443,7 +443,7 @@
       id: 'nam_trung_bo',
       name: 'Duyên hải Nam Trung Bộ',
       landscape: 'coastal',
-      summary: 'Mùa khô nắng ấm gió biển kéo dài (T1–T8), mùa mưa bão tập trung ngắn vào Thu – Đông (T9–T12).',
+      summary: 'Mùa khô nắng ấm gió biển kéo dài từ tháng 1 đến tháng 8, mùa mưa bão tập trung ngắn vào thu đông từ tháng 9 đến tháng 12.',
       months: {
         1: ['nang_dep', '21–27°C', 'Đầu mùa khô mát mẻ, nắng dịu nhẹ và gió biển trong lành.'],
         2: ['nang_dep', '22–28°C', 'Trời xanh trong, khô ráo, nắng ấm rất dễ chịu.'],
@@ -461,9 +461,9 @@
     },
     cuc_nam_trung_bo: {
       id: 'cuc_nam_trung_bo',
-      name: 'Nam Trung Bộ (Vùng nắng gió khô hạn)',
+      name: 'Cực Nam Trung Bộ',
       landscape: 'coastal',
-      summary: 'Vùng ít mưa và nhiều nắng gió nhất cả nước: mùa khô kéo dài 9 tháng, mưa ngắn chỉ tập trung tháng 9–11.',
+      summary: 'Vùng ít mưa và nhiều nắng gió nhất cả nước: mùa khô kéo dài 9 tháng, mưa ngắn chỉ tập trung từ tháng 9 đến tháng 11.',
       months: {
         1: ['nang_dep', '23–29°C', 'Nắng ấm khô ráo, gió biển lồng lộng, thời tiết đẹp nhất năm.'],
         2: ['nang_dep', '24–30°C', 'Trời xanh ngắt hầu như không mưa, nắng dịu gió mát.'],
@@ -483,7 +483,7 @@
       id: 'tay_nguyen',
       name: 'Tây Nguyên',
       landscape: 'highland',
-      summary: 'Khí hậu cao nguyên ôn hoà 2 mùa tương phản: mùa khô nắng gió (T11–T4), mùa mưa dầm Tây Nam (T5–T10).',
+      summary: 'Khí hậu cao nguyên ôn hoà 2 mùa tương phản: mùa khô nắng gió từ tháng 11 đến tháng 4, mùa mưa dầm Tây Nam từ tháng 5 đến tháng 10.',
       months: {
         1: ['nang_dep', '17–28°C', 'Mùa khô cao nguyên: sáng se lạnh trời trong, trưa nắng vàng khô ráo.'],
         2: ['nang_dep', '18–30°C', 'Khô hanh, bầu trời cao xanh, nắng rực và gió đại ngàn.'],
@@ -503,7 +503,7 @@
       id: 'da_lat',
       name: 'Cao nguyên Đà Lạt, Lâm Đồng',
       landscape: 'highland',
-      summary: 'Khí hậu ôn đới cao nguyên mát lạnh quanh năm: sáng sương mù, mùa khô nắng nhẹ (T11–T4), mùa mưa dầm (T5–T10).',
+      summary: 'Khí hậu ôn đới cao nguyên mát lạnh quanh năm: sáng sương mù, mùa khô nắng nhẹ từ tháng 11 đến tháng 4, mùa mưa dầm từ tháng 5 đến tháng 10.',
       months: {
         1: ['suong_mu', '12–23°C', 'Sáng sớm sương mù lạnh dịu, trưa nắng nhẹ, mùa mai anh đào nở hồng.'],
         2: ['xuan_am', '13–24°C', 'Tiết xuân cao nguyên đẹp nhất năm: nắng ấm dịu, trời trong xanh.'],
@@ -523,7 +523,7 @@
       id: 'nam_bo',
       name: 'Nam Bộ',
       landscape: 'river',
-      summary: 'Khí hậu cận xích đạo nắng ấm quanh năm, 2 mùa rõ rệt: mùa khô nắng rực (T12–T4) và mùa mưa rào chiều (T5–T11).',
+      summary: 'Khí hậu cận xích đạo nắng ấm quanh năm, 2 mùa rõ rệt: mùa khô nắng rực từ tháng 12 đến tháng 4 và mùa mưa rào chiều từ tháng 5 đến tháng 11.',
       months: {
         1: ['nang_dep', '22–32°C', 'Mùa khô dễ chịu nhất năm: nắng dịu, gió chướng nhẹ, sáng tối mát mẻ.'],
         2: ['nang_dep', '23–33°C', 'Trời xanh trong không mưa, nắng ấm khô ráo khắp miền Nam.'],

@@ -5,11 +5,10 @@
 
   // Danh sách 8 bản nhạc tuổi thơ Việt Nam mặc định
   const BUILTIN_TRACKS = [
-    // A. Nhạc không lời theo bối cảnh
     {
       id: 'yt-morning',
       videoId: 'v9q5nLObrpo',
-      title: 'Sáng trong lớp (Buổi sáng những năm 2000)',
+      title: 'Sáng trong lớp',
       group: 'scene',
       sceneKey: 'morning',
       source: 'youtube',
@@ -17,7 +16,7 @@
     {
       id: 'yt-noon',
       videoId: 'jyEyUr3yBGs',
-      title: 'Trưa hè ở nhà (Piano & Sáo trúc)',
+      title: 'Trưa hè ở nhà',
       group: 'scene',
       sceneKey: 'vintage',
       source: 'youtube',
@@ -25,44 +24,43 @@
     {
       id: 'yt-night',
       videoId: 'tddKxQYCNlM',
-      title: 'Tối học bài (Piano & Tiếng mưa)',
+      title: 'Tối học bài',
       group: 'scene',
       sceneKey: 'lamp',
       source: 'youtube',
     },
-    // B. Nhạc lẻ tuổi học trò
     {
       id: 'yt-giac-mo-trua',
       videoId: 'CYDTITSh4j4',
-      title: 'Giấc Mơ Trưa (Sáo trúc)',
+      title: 'Giấc Mơ Trưa',
       group: 'nostalgia',
       source: 'youtube',
     },
     {
       id: 'yt-xe-dap',
       videoId: 'sFRCjanqbkw',
-      title: 'Xe Đạp (Piano)',
+      title: 'Xe Đạp',
       group: 'nostalgia',
       source: 'youtube',
     },
     {
       id: 'yt-phuong-hong',
       videoId: '3NH1EhOKeCE',
-      title: 'Phượng Hồng (Piano)',
+      title: 'Phượng Hồng',
       group: 'nostalgia',
       source: 'youtube',
     },
     {
       id: 'yt-mau-nang',
       videoId: 'F78uqULgIc0',
-      title: 'Màu Nắng Học Trò (Piano)',
+      title: 'Màu Nắng Học Trò',
       group: 'nostalgia',
       source: 'youtube',
     },
     {
       id: 'yt-nam-thang-ay',
       videoId: 'o3EAy282el0',
-      title: 'Năm Tháng Ấy (Lofi)',
+      title: 'Năm Tháng Ấy',
       group: 'nostalgia',
       source: 'youtube',
     },
@@ -130,7 +128,7 @@
     ytApiPromise = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         ytApiPromise = null;
-        reject(new Error('Không tải được YouTube IFrame API (kiểm tra kết nối mạng).'));
+        reject(new Error('Không tải được trình phát YouTube, hãy kiểm tra kết nối mạng.'));
       }, 12000);
 
       const prevReady = global.onYouTubeIframeAPIReady;
@@ -152,7 +150,7 @@
         tag.onerror = () => {
           clearTimeout(timeout);
           ytApiPromise = null;
-          reject(new Error('Không kết nối được YouTube (đang ngoại tuyến).'));
+          reject(new Error('Không kết nối được YouTube vì đang ngoại tuyến.'));
         };
         document.head.appendChild(tag);
       }
@@ -413,7 +411,7 @@
         this.state = 'playing';
         this.statusMessage = 'Đang phát từ YouTube';
         // Auto-upgrade fallback title of custom YouTube track from live player metadata
-        if (track.group === 'custom' && /^Nhạc YouTube \(/.test(track.title)) {
+        if (track.group === 'custom' && (track.title === 'Bài nhạc YouTube' || /^Nhạc YouTube/.test(track.title))) {
           try {
             const vData = this.ytPlayer && typeof this.ytPlayer.getVideoData === 'function'
               ? this.ytPlayer.getVideoData()
@@ -557,7 +555,7 @@
           if (!this.needsTap && !this.adPlaying && now - this._lastProgressAt >= 28000) {
             this._pauseYoutube();
             this.state = 'error';
-            this.statusMessage = 'Không kết nối được YouTube (mạng chậm hoặc bị chặn). Hãy bấm Phát để thử lại.';
+            this.statusMessage = 'Không kết nối được YouTube vì mạng chậm hoặc bị chặn. Hãy bấm Phát để thử lại.';
             this._emit();
           }
         }, 900);
@@ -753,7 +751,7 @@
     async addCustomYoutubeUrl(rawUrl, customTitle) {
       const videoId = parseYoutubeVideoId(rawUrl);
       if (!videoId) {
-        return { ok: false, error: 'Đường dẫn này không phải link YouTube hợp lệ (hỗ trợ youtube.com, youtu.be, shorts, music.youtube).' };
+        return { ok: false, error: 'Đường dẫn này không phải link YouTube hợp lệ.' };
       }
 
       // Check duplicate
@@ -765,7 +763,7 @@
         return { ok: true, track: existing, duplicate: true };
       }
 
-      const initialTitle = (customTitle || '').trim() || `Nhạc YouTube (${videoId})`;
+      const initialTitle = (customTitle || '').trim() || 'Bài nhạc YouTube';
       const track = {
         id: `yt-custom-${videoId}`,
         videoId,
@@ -799,7 +797,7 @@
           if (!resp.ok) continue;
           const meta = await resp.json();
           if (meta && meta.title && !meta.error && !/^https?:\/\//i.test(meta.title.trim())) {
-            if (/^Nhạc YouTube \(/.test(track.title)) {
+            if (track.title === 'Bài nhạc YouTube' || /^Nhạc YouTube/.test(track.title)) {
               track.title = meta.title.trim();
               this._persistCustomTracks();
               this._emit();
