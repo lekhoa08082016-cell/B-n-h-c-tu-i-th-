@@ -3,49 +3,68 @@
 
   const BanHoc = (global.BanHoc = global.BanHoc || {});
 
-  // 6 bản nhạc không lời có sẵn ngay trong ứng dụng (Public Domain & CC0, phát ngoại tuyến không quảng cáo)
+  // Danh sách 8 bản nhạc tuổi thơ Việt Nam mặc định
   const BUILTIN_TRACKS = [
+    // A. Nhạc không lời theo bối cảnh
     {
-      id: 'builtin-sang',
-      audioUrl: './assets/music/sang-trong-lop.mp3',
-      title: 'Sáng trong lớp',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-morning',
+      videoId: 'v9q5nLObrpo',
+      title: 'Sáng trong lớp (Buổi sáng những năm 2000)',
+      group: 'scene',
+      sceneKey: 'morning',
+      source: 'youtube',
     },
     {
-      id: 'builtin-trua',
-      audioUrl: './assets/music/trua-he-o-nha.mp3',
-      title: 'Trưa hè ở nhà',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-noon',
+      videoId: 'jyEyUr3yBGs',
+      title: 'Trưa hè ở nhà (Piano & Sáo trúc)',
+      group: 'scene',
+      sceneKey: 'vintage',
+      source: 'youtube',
     },
     {
-      id: 'builtin-toi',
-      audioUrl: './assets/music/toi-hoc-bai.mp3',
-      title: 'Tối học bài',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-night',
+      videoId: 'tddKxQYCNlM',
+      title: 'Tối học bài (Piano & Tiếng mưa)',
+      group: 'scene',
+      sceneKey: 'lamp',
+      source: 'youtube',
+    },
+    // B. Nhạc lẻ tuổi học trò
+    {
+      id: 'yt-giac-mo-trua',
+      videoId: 'CYDTITSh4j4',
+      title: 'Giấc Mơ Trưa (Sáo trúc)',
+      group: 'nostalgia',
+      source: 'youtube',
     },
     {
-      id: 'builtin-mo-mong',
-      audioUrl: './assets/music/mo-mong-tuoi-tho.mp3',
-      title: 'Mơ mộng tuổi thơ',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-xe-dap',
+      videoId: 'sFRCjanqbkw',
+      title: 'Xe Đạp (Piano)',
+      group: 'nostalgia',
+      source: 'youtube',
     },
     {
-      id: 'builtin-chieu-gio',
-      audioUrl: './assets/music/chieu-gio-nhe.mp3',
-      title: 'Chiều gió nhẹ',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-phuong-hong',
+      videoId: '3NH1EhOKeCE',
+      title: 'Phượng Hồng (Piano)',
+      group: 'nostalgia',
+      source: 'youtube',
     },
     {
-      id: 'builtin-khuc-ru',
-      audioUrl: './assets/music/khuc-ru-em-dem.mp3',
-      title: 'Giai điệu yên bình',
-      group: 'builtin',
-      source: 'builtin',
+      id: 'yt-mau-nang',
+      videoId: 'F78uqULgIc0',
+      title: 'Màu Nắng Học Trò (Piano)',
+      group: 'nostalgia',
+      source: 'youtube',
+    },
+    {
+      id: 'yt-nam-thang-ay',
+      videoId: 'o3EAy282el0',
+      title: 'Năm Tháng Ấy (Lofi)',
+      group: 'nostalgia',
+      source: 'youtube',
     },
   ];
 
@@ -313,12 +332,8 @@
     prewarm() {
       if (this.ytReady || this.ytInitPromise) return;
       const track = this.getCurrentTrack();
-      const seedTrack =
-        track && track.source === 'youtube'
-          ? track
-          : this.customYoutubeTracks[0] || null;
-      if (!seedTrack || !seedTrack.videoId) return;
-      this._ensureYtPlayer(seedTrack.videoId, false).catch(() => {});
+      const seedId = track && track.source === 'youtube' ? track.videoId : BUILTIN_TRACKS[0].videoId;
+      this._ensureYtPlayer(seedId, false).catch(() => {});
     }
 
     async _ensureYtPlayer(initialVideoId, autoStart = false) {

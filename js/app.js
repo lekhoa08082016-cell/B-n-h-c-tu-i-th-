@@ -670,7 +670,7 @@
   // ÂM THANH
   // ==========================================================================
 
-  const GROUPS = [['builtin', 'Nhạc có sẵn'], ['custom', 'Bài bạn thêm từ YouTube'], ['local', 'Nhạc trong máy']];
+  const GROUPS = [['scene', 'Nhạc không lời'], ['nostalgia', 'Nhạc tuổi học trò'], ['custom', 'Bài bạn thêm từ YouTube'], ['local', 'Nhạc trong máy']];
   const ROOMS = [
     ['', 'Tắt'],
     ['weather', 'Theo thời tiết ngoài cửa', 'Tự đổi theo tỉnh, tháng, mái nhà và đóng/mở cửa sổ'],
@@ -935,8 +935,10 @@
     }
 
     if (slot) slot.hidden = !(isYt && ytVisible);
+    const isCustomYt = Boolean(isYt && t.group === 'custom');
     if (toggle) {
-      toggle.hidden = !isYt;
+      const showToggle = isYt && (isCustomYt || adOrTap || ytVisible);
+      toggle.hidden = !showToggle;
       toggle.classList.toggle('ad', adOrTap && !ytVisible);
       toggle.textContent = ytVisible
         ? 'Ẩn khung YouTube'
@@ -978,7 +980,7 @@
       : on ? 'Đang phát'
       : s === 'loading' ? (!isYt ? 'Đang mở bản nhạc' : (music.adPlaying || music.needsTap ? music.statusMessage : 'Đang tải nhạc từ YouTube'))
       : s === 'paused' ? 'Đã tạm dừng'
-      : isYt ? 'Nhạc từ YouTube cần có mạng' : 'Nhạc có sẵn, phát trực tiếp không cần mạng';
+      : isYt ? 'Nhạc trong danh sách cần có mạng' : 'Nhạc trong máy, phát trực tiếp không cần mạng';
     setLevel('music', music.volume);
     $('#repeat').checked = music.repeatMode === 'one';
 

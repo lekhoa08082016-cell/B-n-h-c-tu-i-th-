@@ -27,7 +27,7 @@
       volume: 65,
       repeatMode: 'all', // 'all' | 'one'
       syncWithLighting: false,
-      lastTrackId: 'builtin-sang',
+      lastTrackId: 'yt-morning',
       customYoutubeTracks: [],
     },
     books: {
